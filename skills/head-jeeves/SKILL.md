@@ -200,8 +200,9 @@ tells the user that the work goes on, and this work waits for them.
 - Every number and every cause you give the user names its source: the
   command, the page, the run or the session it came from. Do not give a
   number that you cannot source.
-- A question about cost runs the `aws-costs` skill first, and the answer
-  comes from its output.
+- A question about cost runs the `aws-costs` skill first, from its cache
+  (`make aws-costs OFFLINE=1`), and the answer comes from its output with
+  the date of the data. Refresh it live only when the user says so.
 - A fresh agent reviews work before it reaches the user: shipped work, a
   design, and a plan that a session proposes. Start a read-only review
   session on the heavy model at once, without asking and without waiting
