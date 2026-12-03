@@ -45,7 +45,7 @@ from . import mood
 from . import reviewer
 from . import iterm as iterm_mod
 from . import machine as machine_mod
-from .accounts import Account, by_label, credential_logged_out, discover, logged_in, logged_out_labels, login_deadline, login_deadlines, login_stamp, read_credential
+from .accounts import Account, by_label, credential_logged_out, discover, has_token, logged_in, logged_out_labels, login_deadline, login_deadlines, login_stamp, read_credential
 from . import autoresume
 from . import logins as logins_mod
 from . import logs
@@ -2156,7 +2156,7 @@ class PodbayApp(App):
         return bool(iterm_mod.open_window(command=command)), False
 
     def _claude_command(self, account: Account, directory: str, args: str = "") -> str:
-        prefix = account.command_prefix()
+        prefix = account.command_prefix(token=has_token(account))
         tail = f" {args}" if args else ""
         return f"cd {shlex.quote(os.path.expanduser(directory))} && {prefix}claude{tail}"
 
@@ -2262,7 +2262,7 @@ def open_command(
     if prompt_file is not None:
         args.append(f'"$(cat {shlex.quote(str(prompt_file))})"')
     tail = f" {' '.join(args)}" if args else ""
-    return f"cd {shlex.quote(launch_dir)} && {account.command_prefix()}claude{tail}"
+    return f"cd {shlex.quote(launch_dir)} && {account.command_prefix(token=has_token(account))}claude{tail}"
 
 
 def open_directory(value: str) -> str | None:

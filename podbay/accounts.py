@@ -14,9 +14,12 @@ import getpass
 import hashlib
 import json
 import os
+import re
+import shlex
 import subprocess
 import time
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 DEFAULT_DIRNAME = ".claude"
@@ -27,6 +30,14 @@ KEYCHAIN_SERVICE = "Claude Code-credentials"
 # Mac, which is a known state, unlike a keychain podbay cannot read.
 NO_ITEM = ""
 _SECURITY_NOT_FOUND = 44
+# The 1-year token from `claude setup-token`: one keychain item per account,
+# account attribute the config dir, end date in the comment. A session
+# started with CLAUDE_CODE_OAUTH_TOKEN set to it needs no /login, which
+# ends after about 30 days (docs/login-expiry.md). The service name must
+# not start with KEYCHAIN_SERVICE: jeeves claude-creds copies those items.
+TOKEN_SERVICE = "claude-setup-token"
+TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"
+SETUP_TOKEN = "setup-token"  # stands in for the token in token_credential
 
 
 @dataclass(frozen=True)
@@ -69,18 +80,24 @@ class Account:
             return KEYCHAIN_SERVICE
         return f"{KEYCHAIN_SERVICE}-{hashlib.sha256(str(self.config_dir).encode()).hexdigest()[:8]}"
 
-    def command_prefix(self) -> str:
+    def command_prefix(self, token: bool = False) -> str:
         """What goes in front of `claude` in a shell command typed into a
         terminal: nothing for the default account, the env assignment
         for every other one. The home path is spelled with ~ so the line
-        reads the same as the alias in .zshrc."""
+        reads the same as the alias in .zshrc. With `token`, the shell
+        also reads the account's setup-token from the keychain into
+        CLAUDE_CODE_OAUTH_TOKEN, so the token itself is never typed."""
+        read = (
+            f'{TOKEN_ENV}="$(security find-generic-password -s {TOKEN_SERVICE} '
+            f'-a {shlex.quote(str(self.config_dir))} -w)" '
+        ) if token else ""
         if self.is_default:
-            return ""
+            return read
         home = str(Path.home())
         shown = str(self.config_dir)
         if shown.startswith(home + "/"):
             shown = "~" + shown[len(home):]
-        return f"CLAUDE_CONFIG_DIR={shown} "
+        return f"{read}CLAUDE_CONFIG_DIR={shown} "
 
 
 def label_for(config_dir: Path) -> str:
@@ -154,6 +171,38 @@ def _read_keychain(service: str) -> str | None:
     return NO_ITEM if not_found else None
 
 
+def _read_token_end(account: Account) -> float | None:
+    """When the account's setup-token ends, as epoch seconds, from the
+    keychain item's comment ("ends=YYYY-MM-DD"); None when there is no
+    item or no `security`. Reads the item's attributes only, never the
+    token. jeeves scripts/claude-token writes the item."""
+    try:
+        result = subprocess.run(
+            ["security", "find-generic-password", "-s", TOKEN_SERVICE, "-a", str(account.config_dir)],
+            capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r'"icmt"<blob>="ends=(\d{4}-\d{2}-\d{2})"', result.stdout) if result.returncode == 0 else None
+    if not m:
+        return None
+    return datetime.strptime(m.group(1), "%Y-%m-%d").timestamp()
+
+
+def has_token(account: Account, read_token_end=_read_token_end) -> bool:
+    """Whether the account has a setup-token that has not ended."""
+    end = read_token_end(account)
+    return end is not None and end > time.time()
+
+
+def token_credential(end: float) -> dict:
+    """What read_credential returns for an account with a setup-token: a
+    login that ends at the token's end and has nothing to refresh. The
+    token itself is not in it."""
+    ms = int(end * 1000)
+    return {"claudeAiOauth": {"accessToken": SETUP_TOKEN, "expiresAt": ms, "refreshTokenExpiresAt": ms}}
+
+
 def credential_logged_out(credential: dict | None, now: float | None = None) -> bool:
     """True when the stored login can no longer start a session. /logout and
     an expired login both leave the item in place with an empty access
@@ -169,14 +218,20 @@ def credential_logged_out(credential: dict | None, now: float | None = None) -> 
     return expired and not oauth.get("refreshToken")
 
 
-def read_credential(account: Account, read_keychain=_read_keychain) -> dict | None:
-    """The account's stored login: the keychain item on macOS, else
+def read_credential(account: Account, read_keychain=_read_keychain, read_token_end=_read_token_end) -> dict | None:
+    """The account's login. A setup-token that has not ended comes first
+    (token_credential): podbay starts every session of the account with
+    it, so the /login item no longer decides. Else the stored login:
+    the keychain item on macOS, else
     <config dir>/.credentials.json (Linux). None when neither can be read
     or parses. When the keychain says there is no item and there is no
     file either, the account has never logged in here, and the answer is
     an empty login, so it counts as logged out: a config dir made ready
     for an account that is not logged in yet must never be suggested or
     started (2026-11-07). The tokens are never printed or logged."""
+    end = read_token_end(account)
+    if end is not None and end > time.time():
+        return token_credential(end)
     raw = read_keychain(account.keychain_service)
     if raw is None or raw == NO_ITEM:
         try:
