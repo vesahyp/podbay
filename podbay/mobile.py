@@ -140,11 +140,19 @@ class Store:
 
     def __init__(self, table=None):
         self._table = table
+        self._fixed = table is not None
+        self._from = None
 
     @property
     def table(self):
-        if self._table is None:
-            self._table = session().resource("dynamodb").Table(table_name())
+        # A Table keeps the key of the session it came from, so it is made
+        # again when session() is new (the credentials file changed).
+        if self._fixed:
+            return self._table
+        current = session()
+        if self._table is None or self._from is not current:
+            self._table = current.resource("dynamodb").Table(table_name())
+            self._from = current
         return self._table
 
     def recent(self, since: float) -> list[dict]:
