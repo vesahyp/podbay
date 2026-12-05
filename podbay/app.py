@@ -3124,6 +3124,7 @@ def run_screen(app: "PodbayApp") -> None:
     for name in ("SIGTERM", "SIGHUP", "SIGQUIT"):
         signal.signal(getattr(signal, name), on_signal)
     logs.restore_terminal()  # a killed predecessor may have left mouse mode on
+    selfupdate.record_screen()
     try:
         app.run()
     except BaseException as error:

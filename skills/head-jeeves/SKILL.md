@@ -115,6 +115,14 @@ Nothing else waits on you." Never list the sessions in the reply.
   refuses a session that is working, watching a background task or stalled
   (exit 1, one line); `--force` overrides that, and only a restart needs
   it. It never closes you.
+- The podbay screen restarts itself within about 2 minutes after `make
+  ship` or `make install` moves `.release/`. The restart is an exec, so its
+  pid and its start time in `ps` do not change. To see which commit it
+  runs, read `screen` in `podbay inventory --json`: `pid`, `commit`,
+  `started_at` (this start), `installed` and `current`. `podbay inventory
+  --status` prints a line only when the screen is not running or not on
+  the installed commit. Ask the user to start it by hand only when `running`
+  is false, or `current` stays false for more than 5 minutes.
 - Every session `podbay open` starts is recorded with who ran it and the
   model it asked for. In `podbay inventory --json`, `opened_by:
   "head-jeeves"` marks the ones you started; any other value or null means

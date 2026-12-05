@@ -229,7 +229,8 @@ def build_payload(
     (and then saved as the snapshot), otherwise the last saved one with
     "stale": true, how old it is and why. The machine's health is in it
     either way, under "machine", and so is how far the installed code is
-    behind origin/main, under "release" (None when it is current)."""
+    behind origin/main, under "release" (None when it is current), and the
+    running screen's pid and commit, under "screen" (selfupdate.screen_status)."""
     sample_done, sample, _ = _within(machine.snapshot, machine_budget)
     health = sample if sample_done and sample else {}
     done, sessions, error = _within(gather, budget)
@@ -260,6 +261,7 @@ def build_payload(
         payload["stale_reason"] = reason
     payload["machine"] = health
     payload["release"] = selfupdate.release_lag()
+    payload["screen"] = selfupdate.screen_status()
     return payload
 
 
@@ -285,6 +287,8 @@ def machine_lines(payload: dict) -> list[str]:
         lines.append(voice.login_ends_line(login_end_epochs(payload), time.time()))
     if payload.get("release"):
         lines.append(voice.release_line(payload["release"]))
+    if payload.get("screen") and not (payload["screen"]["running"] and payload["screen"]["current"]):
+        lines.append(voice.screen_line(payload["screen"]))
     if payload.get("unlisted_terminals"):
         lines.append(voice.unlisted_line(payload["unlisted_terminals"]))
     if payload.get("free_terminals"):

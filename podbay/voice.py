@@ -567,6 +567,14 @@ def release_line(lag: dict) -> str:
     return f"installed podbay is {lag['behind']} {commits} behind origin/main (installed {lag['installed']}, origin/main {lag['origin_main']}): run make install in podbay"
 
 
+def screen_line(screen: dict) -> str:
+    """The podbay screen is not running, or not on the installed commit."""
+    if not screen.get("running"):
+        return f"podbay screen is not running (last pid {screen.get('pid')}, commit {screen.get('commit')}): start podbay in a terminal"
+    return (f"podbay screen pid {screen.get('pid')} runs {screen.get('commit')}, installed is {screen.get('installed')}: "
+            "it restarts itself at its next code check, within about 2 minutes")
+
+
 def free_line(terminals: list[dict]) -> str:
     """The terminals at an empty shell, ready for the next `podbay open`."""
     return "free terminals: " + ", ".join(f"#{t['terminal'] or '?'}" for t in terminals)

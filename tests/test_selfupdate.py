@@ -141,3 +141,31 @@ def test_a_restart_replaces_the_process_and_leaves_no_parent_behind(tmp_path):
     assert lines[1] == f"uv sync --project {tmp_path} --quiet"
     # the same pid, with this test as its parent: replaced, not nested
     assert lines[2] == f"new {old.pid} {os.getpid()} list --no-splash"
+
+
+def test_the_screen_records_its_pid_and_commit_and_inventory_reads_it(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "one")
+    path = tmp_path / "screen.json"
+    selfupdate.record_screen(path, repo)
+    status = selfupdate.screen_status(path, repo)
+    assert status["running"] and status["current"]
+    assert status["pid"] == __import__("os").getpid()
+    assert status["commit"] == status["installed"] == selfupdate.code_version(repo)[:7]
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "two")
+    status = selfupdate.screen_status(path, repo)
+    assert status["running"] and not status["current"]
+    from podbay import inventory
+    assert any("restarts itself" in line for line in inventory.machine_lines({"screen": status}))
+
+
+def test_a_dead_or_missing_screen(tmp_path):
+    path = tmp_path / "screen.json"
+    assert selfupdate.screen_status(path, tmp_path) is None
+    path.write_text('{"pid": 999999, "commit": "abc"}')
+    status = selfupdate.screen_status(path, tmp_path)
+    assert not status["running"] and not status["current"]
+    from podbay import inventory
+    assert any("not running" in line for line in inventory.machine_lines({"screen": status}))

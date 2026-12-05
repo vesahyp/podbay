@@ -2,16 +2,25 @@
 to a new commit, but a screen already open keeps the old modules in memory
 until it restarts, so a fix is not live until someone remembers to quit and
 start podbay again. These helpers let the screen notice a new commit and
-start itself again."""
+start itself again.
+
+The restart is an exec: the pid and the process start time that `ps` shows
+stay those of the first start. So the screen writes screen.json at each
+start (pid, commit, when), and `podbay inventory` reports it under "screen".
+That is the only way to see which commit the running screen is on (on
+2026-12-05 a restart onto fb98ff5 went unnoticed for this reason)."""
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SCREEN_PATH = Path.home() / ".local" / "state" / "podbay" / "screen.json"
 
 
 def _git(root: Path, *args: str) -> str | None:
@@ -61,3 +70,55 @@ def restart(argv: list[str], root: Path = ROOT, prefix: str = sys.prefix) -> Non
         pass  # the old dependencies most likely still do; start anyway
     script = str(Path(prefix) / "bin" / "podbay")
     os.execv(script, [script, *args])
+
+
+def record_screen(path: Path = SCREEN_PATH, root: Path = ROOT) -> None:
+    """Write which process runs the screen and on which commit. Called at
+    every start of the screen, the exec after a release included."""
+    try:
+        tty = os.ttyname(sys.stdin.fileno())
+    except (OSError, ValueError):
+        tty = None
+    record = {"pid": os.getpid(), "commit": code_version(root), "started_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "tty": tty}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record) + "\n")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
+def _alive(pid: object) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def screen_status(path: Path = SCREEN_PATH, root: Path = ROOT) -> dict | None:
+    """The running screen as screen.json has it, with "running" (its pid is
+    alive), "installed" (the commit .release/ is at now) and "current" (it
+    runs that commit). None when no screen ever recorded itself."""
+    try:
+        record = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    installed = code_version(root)
+    commit = record.get("commit")
+    return {
+        "pid": record.get("pid"),
+        "commit": commit[:7] if isinstance(commit, str) else None,
+        "started_at": record.get("started_at"),
+        "tty": record.get("tty"),
+        "running": _alive(record.get("pid")),
+        "installed": installed[:7] if installed else None,
+        "current": commit is not None and commit == installed,
+    }
