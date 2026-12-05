@@ -95,6 +95,7 @@ podbay config head-jeeves on     # keep a Head Jeeves session running and send i
 podbay config head-jeeves-account personal   # the account he runs as (default: the default account)
 podbay config review-model sonnet   # the model Head Jeeves runs on (default: the account's own)
 podbay config head-jeeves-compact-at 60   # compact Head Jeeves in place at this context use (a /head-jeeves precompact first), idle only, once per 30 min (default 60; off never)
+podbay config spare-terminals 3   # free terminals kept; podbay closes the oldest extras (default 3)
 podbay config notify-command "~/bin/push --tag ''"   # what `podbay notify` runs; empty (default) means off
 podbay config                    # show every setting
 ```
@@ -133,7 +134,11 @@ next to `model`, the one the session runs on now.
 `podbay close` ends a finished session (SIGTERM, as closing its terminal
 would) and closes its iTerm2 tab, or its window when that tab was the only
 one. A session that is working, watching a background task or stalled stays
-open unless `--force`; Head Jeeves is never closed. iTerm2 can keep a window
+open unless `--force`; Head Jeeves is never closed. `podbay close '#N'` also
+closes a free terminal (an idle shell left after a session quit), never the
+screen's or one running claude. The screen keeps only `spare-terminals` (default 3)
+free terminals and closes the oldest extras after each scan; `podbay open` uses a
+free terminal first. iTerm2 can keep a window
 with no tab after its last session closes: podbay closes every such window
 after a close or a failed open, and the screen closes them as it finds them.
 `podbay inventory` lists any that remain, and any idle shell

@@ -41,6 +41,7 @@ from . import glyphs
 from . import board
 from . import boardview
 from . import hal
+from . import inventory as inventory_mod
 from . import mood
 from . import reviewer
 from . import iterm as iterm_mod
@@ -1284,6 +1285,11 @@ class PodbayApp(App):
         # A window with no tab is a blank terminal nothing owns: close it.
         if self.iterm_lister.empty_windows():
             iterm_mod.close_empty_windows()
+        # A session that quit leaves a free shell: keep only a few spares.
+        try:
+            trim_free_terminals(sessions, config.spare_terminals())
+        except Exception:  # noqa: BLE001 -- tidying must never stop the scan
+            log.warning("trimming free terminals failed", exc_info=True)
         limits = {a.label: sources.newest_limits(snapshots, a.label) for a in self._accounts}
         self.call_from_thread(self._apply_refresh, sessions, now, limits)
 
@@ -2777,6 +2783,48 @@ def _pid_gone(pid: int, wait: float) -> bool:
         time.sleep(0.25)
 
 
+def _closable_free_shells(sessions: list[Session]) -> list[Session]:
+    """The free terminals podbay may close, oldest launch first: plain
+    shells a `podbay open` started whose claude has quit, that run nothing,
+    and are not the podbay screen, Head Jeeves or this command's own."""
+    free = {t["tty"] for t in inventory_mod.free_terminals(sessions)}
+    if not free:
+        return []
+    with_claude = {s.tty for s in sessions if not s.is_shell and s.tty}
+    skip = sources.busy_ttys() | _protected_ttys(sessions) | with_claude
+    launched: dict[str, str] = {}
+    for e in opened_mod.read():
+        if e.get("tty"):
+            launched[e["tty"]] = max(launched.get(e["tty"], ""), str(e.get("opened_at") or ""))
+    shells = [s for s in sessions if s.is_shell and s.tty in free and s.tty not in skip]
+    return sorted(shells, key=lambda s: launched.get(s.tty, ""))
+
+
+def trim_free_terminals(sessions: list[Session], keep: int) -> int:
+    """Close the oldest free terminals beyond `keep`. How many were closed."""
+    extra = _closable_free_shells(sessions)
+    extra = extra[: max(0, len(extra) - keep)]
+    closed = 0
+    for shell in extra:
+        if iterm_mod.close_tty(shell.tty):
+            closed += 1
+    return closed
+
+
+def _close_free_terminal(sessions: list[Session], target: str) -> bool:
+    """`podbay close '#34'` on a free terminal: close its tab, and the
+    window when it was the last tab. False when `target` names none."""
+    number = target.strip().lstrip("#")
+    match = next((s for s in _closable_free_shells(sessions) if s.terminal == number), None)
+    if match is None:
+        return False
+    if not iterm_mod.close_tty(match.tty):
+        print(f"terminal #{number} ({match.tty}) has no iTerm2 tab to close", file=sys.stderr)
+        sys.exit(1)
+    print(f"closed free terminal #{number}")
+    return True
+
+
 def cmd_close(target: str, force: bool) -> None:
     """End a finished Claude session (SIGTERM, as closing its terminal
     would) and close its iTerm2 tab, or its window when that tab was the
@@ -2785,6 +2833,8 @@ def cmd_close(target: str, force: bool) -> None:
     sessions = sources.gather_sessions(StateStore(), iterm_mod.ItermLister())
     match = find_session(sessions, target)
     if match is None:
+        if _close_free_terminal(sessions, target):
+            return
         print(f"no live session matches {target!r}", file=sys.stderr)
         sys.exit(1)
     if is_head_jeeves(match):

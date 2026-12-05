@@ -93,6 +93,7 @@ KEYS = {
     "notify-command": "notify_command",
     "user-name": "user_name",
     "never-suggest-models": "never_suggest_models",
+    "spare-terminals": "spare_terminals",
     "mobile": "mobile",
     "mobile-profile": "mobile_profile",
     "mobile-bucket": "mobile_bucket",
@@ -189,6 +190,21 @@ def head_jeeves_compact_at(path: Path | None = None) -> int:
         return max(0, min(100, int(float(raw))))
     except ValueError:
         return HEAD_JEEVES_COMPACT_AT
+
+
+SPARE_TERMINALS = 3
+
+
+def spare_terminals(path: Path | None = None) -> int:
+    """How many free terminals podbay keeps; it closes the oldest extras.
+    An unreadable value is the default."""
+    raw = str(read(path).get("spare_terminals", "")).strip()
+    if raw == "":
+        return SPARE_TERMINALS
+    try:
+        return max(0, int(float(raw)))
+    except ValueError:
+        return SPARE_TERMINALS
 
 
 def notify_command(path: Path | None = None) -> str:

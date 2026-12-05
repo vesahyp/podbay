@@ -239,3 +239,49 @@ def test_a_failed_open_closes_the_empty_window(monkeypatch):
     with pytest.raises(subprocess.SubprocessError):
         iterm.open_window_checked("ls")
     assert swept == [1]
+
+
+def _free_setup(monkeypatch, shells, claude=()):
+    now = datetime.now()
+    for i, shell in enumerate(shells):
+        opened_mod.record(shell.tty, "x", None, now - timedelta(hours=len(shells) - i))
+    sessions = [*shells, *claude]
+    closed = []
+    monkeypatch.setattr(app_mod.sources, "gather_sessions", lambda *_a, **_k: sessions)
+    monkeypatch.setattr(app_mod.iterm_mod, "ItermLister", lambda *_a, **_k: None)
+    monkeypatch.setattr(app_mod.sources, "busy_ttys", lambda *_a, **_k: set())
+    monkeypatch.setattr(app_mod.sources, "screen_ttys", lambda *_a, **_k: {"/dev/ttys000"})
+    monkeypatch.setattr(app_mod, "_ancestor_pids", lambda *_a, **_k: [])
+    monkeypatch.setattr(app_mod.iterm_mod, "get_ttys_for_pids", lambda *_a, **_k: {})
+    monkeypatch.setattr(app_mod.iterm_mod, "close_tty", lambda tty: closed.append(tty) or True)
+    return closed
+
+
+def test_close_closes_a_free_terminal_by_number(monkeypatch, capsys):
+    closed = _free_setup(monkeypatch, [_shell("a", "/dev/ttys004"), _shell("b", "/dev/ttys005")])
+    app_mod.cmd_close("#4", force=False)
+    assert closed == ["/dev/ttys004"]
+    assert "closed free terminal #4" in capsys.readouterr().out
+
+
+def test_close_never_closes_the_screens_terminal_as_a_free_one(monkeypatch):
+    closed = _free_setup(monkeypatch, [_shell("screen", "/dev/ttys000")])
+    with pytest.raises(SystemExit):
+        app_mod.cmd_close("#0", force=False)
+    assert closed == []
+
+
+def test_close_leaves_a_terminal_with_a_live_claude(monkeypatch):
+    live = _selection_session("live", datetime.now(), pid=7, tty="/dev/ttys004", window_number=4)
+    closed = _free_setup(monkeypatch, [_shell("a", "/dev/ttys004")], claude=[live])
+    assert app_mod.trim_free_terminals(app_mod.sources.gather_sessions(), 0) == 0
+    assert closed == []
+
+
+def test_trim_closes_the_oldest_beyond_the_spares(monkeypatch):
+    shells = [_shell(f"s{i}", f"/dev/ttys00{i}") for i in range(1, 7)]
+    closed = _free_setup(monkeypatch, shells)
+    assert app_mod.trim_free_terminals(shells, 3) == 3
+    assert closed == ["/dev/ttys001", "/dev/ttys002", "/dev/ttys003"]
+    closed.clear()
+    assert app_mod.trim_free_terminals(shells[:3], 3) == 0

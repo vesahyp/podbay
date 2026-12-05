@@ -197,3 +197,12 @@ def _isolated_pause_files(monkeypatch, tmp_path):
     monkeypatch.setattr(hal_mod, "ANNOUNCED_PATH", tmp_path / "hal-announced.json")
     monkeypatch.setattr(paused_mod, "PAUSED_PATH", tmp_path / "paused.json")
     monkeypatch.setattr(overload_mod, "STATE_PATH", tmp_path / "overload.json")
+
+
+@pytest.fixture(autouse=True)
+def _no_trimming_of_real_terminals(monkeypatch):
+    """The screen trims the machine's free terminals after each scan. A test
+    that mounts it must never close one of the real ones."""
+    from podbay import config as config_mod
+
+    monkeypatch.setattr(config_mod, "spare_terminals", lambda *_a, **_k: 10**6)
