@@ -31,6 +31,7 @@ from __future__ import annotations
 import gzip
 import json
 import logging
+import os
 import time
 from datetime import datetime
 from typing import Callable
@@ -52,19 +53,34 @@ DEFAULT_BUCKET = "podbay-mobile-state"
 DEFAULT_TABLE = "podbay-mobile"
 
 _session = None
+_session_stamp = None
+
+
+def _credentials_stamp():
+    """When the shared credentials file last changed, or None. jeeves'
+    scripts/aws-key-rotate writes a new personal key there every night, and
+    a boto3 session keeps the key it read first, so a changed file means a
+    new session."""
+    path = os.environ.get("AWS_SHARED_CREDENTIALS_FILE") or os.path.expanduser("~/.aws/credentials")
+    try:
+        return os.stat(path).st_mtime_ns
+    except OSError:
+        return None
 
 
 def session():
     """One boto3 session for the configured profile; eu-north-1 unless the
-    profile names a region."""
-    global _session
-    if _session is None:
+    profile names a region. Made again when the credentials file changes."""
+    global _session, _session_stamp
+    stamp = _credentials_stamp()
+    if _session is None or stamp != _session_stamp:
         import boto3
 
         profile = config.mobile_setting("mobile_profile") or None
         _session = boto3.Session(profile_name=profile)
         if not _session.region_name:
             _session = boto3.Session(profile_name=profile, region_name="eu-north-1")
+        _session_stamp = stamp
     return _session
 
 

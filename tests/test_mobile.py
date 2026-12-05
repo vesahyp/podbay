@@ -167,3 +167,23 @@ def test_a_tested_message_marks_the_line_and_is_not_typed():
     ids = sorted(store.items)
     assert done == {ids[0]: "tested", ids[1]: "delivered"}
     assert marked == ["shipped:x", "shipped:gone"] and len(typed) == 1
+
+
+def test_session_is_made_again_when_the_credentials_file_changes(tmp_path, monkeypatch):
+    # jeeves rotates the personal key every night; a long-running podbay must
+    # not keep signing with the key it read at start.
+    import os
+
+    creds = tmp_path / "credentials"
+    creds.write_text("[default]\naws_access_key_id = AKIAOLD\naws_secret_access_key = old\n")
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(creds))
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "config"))
+    monkeypatch.setattr(mobile.config, "mobile_setting", lambda key, default=None: default)
+    monkeypatch.setattr(mobile, "_session", None)
+    first = mobile.session()
+    assert mobile.session() is first
+    creds.write_text("[default]\naws_access_key_id = AKIANEW\naws_secret_access_key = new\n")
+    os.utime(creds, ns=(1, os.stat(creds).st_mtime_ns + 1_000_000))
+    second = mobile.session()
+    assert second is not first
+    assert second.get_credentials().access_key == "AKIANEW"
