@@ -187,3 +187,25 @@ def test_session_is_made_again_when_the_credentials_file_changes(tmp_path, monke
     second = mobile.session()
     assert second is not first
     assert second.get_credentials().access_key == "AKIANEW"
+
+
+def test_store_table_follows_a_new_session(monkeypatch):
+    # The message table kept the first session's key for the life of the
+    # screen, 2 hours after a rotation (2026-12-05).
+    made = []
+
+    class FakeSession:
+        def resource(self, name):
+            made.append(self)
+            owner = self
+            return type("Res", (), {"Table": lambda _self, n: ("table", owner)})()
+
+    current = [FakeSession()]
+    monkeypatch.setattr(mobile, "session", lambda: current[0])
+    store = mobile.Store()
+    first = store.table
+    assert store.table is first
+    current[0] = FakeSession()
+    assert store.table is not first
+    assert len(made) == 2
+    assert mobile.Store(table="given").table == "given"
