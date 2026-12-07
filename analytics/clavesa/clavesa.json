@@ -6,9 +6,11 @@
   "system_catalog": "clavesa_podbay_traffic_system",
   "hosted": {
     "url": "https://ui.clavesa.dev",
+    "kind": "local",
     "reader_principals": null,
     "publisher_role_arn": "arn:aws:iam::699166197771:role/clavesa-ui-publisher",
     "data_bucket": "clavesa-ui-data-699166197771",
-    "region": "eu-north-1"
+    "region": "eu-north-1",
+    "snapshot": true
   }
 }

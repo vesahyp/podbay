@@ -24,7 +24,10 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # cron runs with a minimal PATH; Homebrew and /usr/local so clavesa, aws
 # and docker resolve by bare name.
-export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"
+# clavesa-dev's dev binary first: the released clavesa (v2.29.0) has no
+# segments, so it does not publish the catalog the Segments data choice
+# reads. Drop it when a release carries them.
+export PATH="/Users/vesa/Repositories/clavesa-dev/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"
 export AWS_PROFILE="${AWS_PROFILE:-personal}"
 export AWS_REGION="${AWS_REGION:-eu-north-1}"
 export CLAVESA_WORKSPACE="$REPO/analytics/clavesa"
@@ -53,6 +56,7 @@ rc=0
     exit 0
   fi
   failed=""
+  echo "clavesa: $(command -v clavesa) $(clavesa --version 2>/dev/null), built $(stat -f %Sm "$(command -v clavesa)" 2>/dev/null)"
   if clavesa pipeline run podbay-traffic; then
     if aws cloudfront create-invalidation --distribution-id "$DIST" --paths '/data/analytics.json' >/dev/null 2>&1; then
       echo "invalidated /data/analytics.json on $DIST"
