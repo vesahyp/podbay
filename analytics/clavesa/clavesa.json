@@ -12,5 +12,6 @@
     "data_bucket": "clavesa-ui-data-699166197771",
     "region": "eu-north-1",
     "snapshot": true
-  }
+  },
+  "segments": {}
 }
