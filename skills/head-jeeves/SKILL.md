@@ -84,6 +84,15 @@ Nothing else waits on you." Never list the sessions in the reply.
 - `podbay screen <name>` prints the last 40 lines the session's tab shows
   now (`--lines N`). Use it for what the transcript does not hold, such as
   an open permission dialog. Do not use osascript for this.
+- `podbay key <name> <keys...>` presses keys in a session's tab: `enter`,
+  `esc`, `up`, `down`, `left`, `right`, `tab`, `space` or a digit, in
+  order (`podbay key tf-pin down enter`). It is the only way to answer a
+  selection dialog (Autocompact, `/model`, trust, a menu with "Enter to
+  confirm"). `podbay send` types a prompt: behind an open dialog the text
+  only queues and the dialog stays open. `podbay screen` prints "dialog
+  open: ..." with the options when one is up, and `inventory` carries
+  `dialog` (options, selected one, footer) on a session that shows one;
+  `--status` lists it. After a key, run `podbay screen` to check it closed.
 - `podbay send <name> <text>` types a message into a session: the user's
   orders, verbatim or tidied, and your own one sentence to an agent when
   that would unblock it. Any length arrives whole as one prompt; never

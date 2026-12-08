@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import machine, opened as opened_mod, paused as paused_mod, selfupdate, voice
+from .iterm import dialog_on_screen
 from .model import HOME_BASE, Session, is_head_jeeves, repo_groups
 from .sources import REPOS_DIR
 
@@ -116,6 +117,7 @@ def free_terminals(sessions: list[Session]) -> list[dict]:
 def inventory_payload(
     sessions: list[Session], exclude: set[str], empty_windows: list | None = None, logged_out: set[str] | None = None,
     login_ends: dict[str, float] | None = None,
+    screen_of: Callable[[Session], str | None] | None = None,
 ) -> dict:
     """The deterministic inventory: registry+transcript join already done by
     gather_sessions(), filtered to real Claude sessions (shell panes carry no
@@ -133,8 +135,14 @@ def inventory_payload(
 
     paused = paused_mod.by_id()
     session_dicts = [_session_dict(s, now, paused, logged_out) for s in kept]
+    if screen_of is not None:
+        # Only a session that looks stuck is read: one osascript per tab.
+        for s, d in zip(kept, session_dicts):
+            d["dialog"] = None
+            if d["waiting_on"] is not None or d["state"] in ("needs_you", "blocked"):
+                d["dialog"] = dialog_on_screen(screen_of(s))
     groups = repo_groups(kept)
-    waiting = [s["name"] for s in session_dicts if s["waiting_on"] is not None]
+    waiting = [s["name"] for s in session_dicts if s["waiting_on"] is not None or s.get("dialog")]
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -224,6 +232,7 @@ def build_payload(
     empty_windows: Callable[[], list] | None = None,
     logged_out: Callable[[], set[str]] | None = None,
     login_ends: Callable[[], dict[str, float]] | None = None,
+    screen_of: Callable[[Session], str | None] | None = None,
 ) -> dict:
     """The inventory, live when the scan finishes within `budget` seconds
     (and then saved as the snapshot), otherwise the last saved one with
@@ -236,7 +245,7 @@ def build_payload(
     done, sessions, error = _within(gather, budget)
     if done:
         full = inventory_payload(sessions, set(), empty_windows() if empty_windows else None, logged_out() if logged_out else None,
-                                 login_ends() if login_ends else None)
+                                 login_ends() if login_ends else None, screen_of)
         save_snapshot(full, path)
         payload = apply_exclude(full, exclude)
         payload["stale"] = False
@@ -318,7 +327,7 @@ def render_table(payload: dict) -> str:
             (s.get("title") or "-")[:40], s["name"] or s["short_id"], s.get("account") or "-", ",".join(repos) or "-", (s.get("state") or s["registry_status"]) + (" paused" if s.get("paused") else "") + (" login-expired" if s.get("login_expired") else ""),
             f"{s['idle_minutes']}m" if s["idle_minutes"] is not None else "-",
             f"{s['context_pct']:.0f}" if isinstance(s["context_pct"], (int, float)) else "-",
-            s["waiting_on"]["kind"] if s["waiting_on"] else "-",
+            (s["waiting_on"]["kind"] if s["waiting_on"] else "-") + (" dialog" if s.get("dialog") else ""),
             (s["last_text"] or "-")[:60],
         ])
     widths = [max(len(h), *(len(str(r[i])) for r in rows)) if rows else len(h) for i, h in enumerate(headers)]
@@ -361,6 +370,10 @@ def render_status(payload: dict) -> str:
             f"{s['name']} · {','.join(repos)} · waiting on: {s['waiting_on']['kind']} {detail}"
             f" · since {_local_hhmm(s['last_activity_at'])} ({idle_str} min)"
         )
+
+    for s in sessions:
+        if s.get("dialog"):
+            lines.append(f"{s['name']} · dialog open: {voice.dialog_options_text(s['dialog'])} · answer with podbay key")
 
     for s in sessions:
         if s["waiting_on"] or not s["turn_ended"]:

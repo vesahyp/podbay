@@ -2722,6 +2722,9 @@ def cmd_screen(target: str, lines: int) -> None:
         print(voice.iterm_tab_missing(target, f"pid {match.pid}", machine_mod.overloaded_now()), file=sys.stderr)
         sys.exit(1)
     print(text)
+    dialog = iterm_mod.dialog_on_screen(text)
+    if dialog:
+        print(voice.dialog_open(dialog, target), file=sys.stderr)
     box = iterm_mod.input_box_text(text)
     if box and not _typed_by_podbay(match.session_id, box):
         print(voice.screen_box_not_sent(box), file=sys.stderr)
@@ -2741,6 +2744,25 @@ def _typed_by_podbay(session_id: str, box: str) -> bool:
         if entry.get("session_id") == session_id and at >= cutoff and iterm_mod.box_holds(box, entry.get("text", "")):
             return True
     return False
+
+
+def cmd_key(target: str, keys: list[str]) -> None:
+    """Press keys in a session's tab: the way to answer a selection dialog
+    that `podbay send` cannot (it types a prompt instead)."""
+    match = _find_session(target)
+    if match is None or match.is_shell:
+        print(f"no live session matches {target!r}", file=sys.stderr)
+        sys.exit(1)
+    tty = iterm_mod.find_tty(match.pid)
+    try:
+        found = bool(tty) and iterm_mod.press_keys(tty, keys)
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(2)
+    if not found:
+        print(voice.iterm_tab_missing(target, f"pid {match.pid}", machine_mod.overloaded_now()), file=sys.stderr)
+        sys.exit(1)
+    print(f"pressed {' '.join(keys)} in {target}")
 
 
 def cmd_pause(target: str | None, text: str) -> None:
@@ -2907,6 +2929,7 @@ def cmd_inventory(as_table: bool, as_status: bool, exclude: list[str]) -> None:
         empty_windows=iterm_lister.empty_windows,
         logged_out=lambda: logged_out_labels(discover()),
         login_ends=lambda: login_deadlines(discover()),
+        screen_of=_session_screen_text,
     )
     if payload.get("stale"):
         print(payload.get("stale_note", ""), file=sys.stderr)
@@ -2995,6 +3018,11 @@ def _session_screen(session: Session) -> str | None:
     return iterm_mod.read_session_text(tty, max_lines=25) if tty else None
 
 
+def _session_screen_text(session: Session) -> str | None:
+    tty = iterm_mod.find_tty(session.pid)
+    return iterm_mod.read_session_text(tty, max_lines=30) if tty else None
+
+
 def _send_limit_resume(session: Session, text: str) -> str:
     tty = iterm_mod.find_tty(session.pid)
     if not tty:
@@ -3037,6 +3065,10 @@ def main() -> None:
     screen_parser = sub.add_parser("screen", help="print the visible text of a session's iTerm2 tab (an open permission dialog shows here, not in the transcript)")
     screen_parser.add_argument("target", help=target_help)
     screen_parser.add_argument("--lines", type=int, default=40, help="how many of the last lines (default 40)")
+
+    key_parser = sub.add_parser("key", help="press keys in a session's tab, to answer a selection dialog `send` cannot: enter, esc, up, down, left, right, tab, space, or a digit")
+    key_parser.add_argument("target", help=target_help)
+    key_parser.add_argument("keys", nargs="+", help="keys in order, e.g. down enter, or 2")
 
     pause_parser = sub.add_parser("pause", help="tell a session to finish its current step, commit and wait, and record the pause; no target lists the paused sessions")
     pause_parser.add_argument("target", nargs="?", help=target_help)
@@ -3127,6 +3159,8 @@ def main() -> None:
         sys.exit(cmd_mobile(args.action))
     elif args.command == "screen":
         cmd_screen(args.target, args.lines)
+    elif args.command == "key":
+        cmd_key(args.target, args.keys)
     elif args.command == "excerpt":
         cmd_excerpt(args.target, args.turns, args.last, args.since_compact)
     elif args.command == "open":

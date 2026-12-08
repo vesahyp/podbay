@@ -77,6 +77,7 @@ podbay inventory [--json|--table|--status] [--exclude NAME]...
 podbay accounts [--json]
 podbay excerpt <sessionName|pid|id> [--turns N] [--last]   # AGENT turns whole; --last: newest AGENT message only
 podbay screen <sessionName|pid|id> [--lines N]       # the tab's visible text now (an open permission dialog)
+podbay key <name> <keys...>                              # press enter, esc, up, down, left, right, tab, space or a digit: answers a selection dialog send cannot
 podbay open <dir> [--account LABEL] [--model ID] [--name NAME] [--wait SECONDS] [first prompt...]
 podbay close <sessionName|#N|title> [--force]
 podbay pause [<sessionName> [text...]]   # finish the step, commit, wait; no name lists the paused sessions

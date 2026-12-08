@@ -543,3 +543,37 @@ def test_send_clears_the_input_line_before_the_text():
     assert iterm.CLEAR_LINE_CODE == 21
     assert clear < script.index("repeat with i from 2")
     assert clear < script.index('write text ""')
+
+
+AUTOCOMPACT = """\
+ Autocompact now defaults to 400k tokens
+
+ ❯ 1. Apply (all models)
+   2. Apply (Opus 5.5 only)
+   3. Keep 1M
+
+ Enter to confirm · Esc to close
+"""
+
+
+def test_dialog_on_screen_reads_options_and_footer():
+    from podbay.iterm import dialog_on_screen
+    d = dialog_on_screen(AUTOCOMPACT)
+    assert [o["n"] for o in d["options"]] == [1, 2, 3]
+    assert d["options"][0]["selected"] and not d["options"][1]["selected"]
+    assert d["options"][2]["label"] == "Keep 1M"
+    assert "Enter to confirm" in d["footer"]
+
+
+def test_dialog_on_screen_none_for_plain_prompt():
+    from podbay.iterm import dialog_on_screen
+    assert dialog_on_screen("❯ 1\n────\n  auto mode on\n") is None
+    assert dialog_on_screen(None) is None
+
+
+def test_key_items():
+    import pytest
+    from podbay.iterm import key_items
+    assert key_items(["Down", "enter", "2", "esc"]) == ["\x1b[B", "<enter>", "2", "\x1b"]
+    with pytest.raises(ValueError):
+        key_items(["f5"])

@@ -766,6 +766,19 @@ def send_unconfirmed(target: str, state: str) -> str:
     return f"sent to {target!r}, {state}. Check with podbay screen or podbay excerpt before sending again."
 
 
+def dialog_options_text(dialog: dict) -> str:
+    opts = ", ".join(f"{o['n']}. {o['label']}{' (selected)' if o['selected'] else ''}" for o in dialog["options"])
+    return f"{opts or 'no numbered options'}" + (f" [{dialog['footer']}]" if dialog.get("footer") else "")
+
+
+def dialog_open(dialog: dict, target: str) -> str:
+    """podbay screen: a selection dialog is open. `send` would queue a prompt behind it."""
+    return (
+        f"dialog open: {dialog_options_text(dialog)}. Answer it with podbay key {target} <enter|esc|up|down|digit>; "
+        "podbay send would only queue text behind it."
+    )
+
+
 def screen_box_not_sent(box: str) -> str:
     """podbay screen: the input box shows text that podbay did not type."""
     return (

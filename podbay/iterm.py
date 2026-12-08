@@ -853,6 +853,95 @@ def press_enter(tty: str, timeout: float = SCRIPT_TIMEOUT) -> bool:
     return (_osascript_lines(ENTER_SCRIPT_LINES, [tty], timeout) or "").lower() == "true"
 
 
+# Keys `podbay key` presses: the byte sequences a terminal sends. Arrows are
+# the CSI sequences Claude Code's menus read; a digit picks that option.
+KEY_CODES = {
+    "enter": None,  # write text "" ends the line with a newline
+    "esc": "\x1b", "tab": "\t", "space": " ",
+    "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D",
+}
+KEY_NAMES = tuple(KEY_CODES) + ("<digit 0-9>",)
+
+# argv-based like SEND_SCRIPT_LINES. Item 1 is the tty; each later item is one
+# key: "enter" presses Enter, anything else is written raw with no newline.
+# No Ctrl-U: a dialog is open, and a queued prompt must stay as it is.
+KEY_SCRIPT_LINES = [
+    "on run argv",
+    '  tell application "iTerm2"',
+    "    set targetTty to item 1 of argv",
+    "    repeat with w in windows",
+    "      repeat with t in tabs of w",
+    "        repeat with s in sessions of t",
+    "          if (tty of s) is targetTty then",
+    "            repeat with i from 2 to (count of argv)",
+    '              if (item i of argv) is "<enter>" then',
+    '                tell s to write text ""',
+    "              else",
+    "                tell s to write text (item i of argv) newline NO",
+    "              end if",
+    "              delay 0.15",
+    "            end repeat",
+    "            return true",
+    "          end if",
+    "        end repeat",
+    "      end repeat",
+    "    end repeat",
+    "    return false",
+    "  end tell",
+    "end run",
+]
+
+
+def key_items(keys: list[str]) -> list[str]:
+    """`keys` as the argv items for KEY_SCRIPT_LINES. Raises ValueError for a
+    key that is not in KEY_NAMES."""
+    items = []
+    for key in keys:
+        k = key.strip().lower()
+        if k == "enter":
+            items.append("<enter>")
+        elif k in KEY_CODES:
+            items.append(KEY_CODES[k])
+        elif len(k) == 1 and k.isdigit():
+            items.append(k)
+        else:
+            raise ValueError(f"unknown key {key!r}; use {', '.join(KEY_NAMES)}")
+    return items
+
+
+def press_keys(tty: str, keys: list[str], timeout: float = SCRIPT_TIMEOUT) -> bool:
+    """Press `keys` in order in the session on `tty`. True when iTerm2 found
+    it. Raises ValueError for an unknown key."""
+    items = key_items(keys)
+    return (_osascript_lines(KEY_SCRIPT_LINES, [tty, *items], timeout + 0.2 * len(items)) or "").lower() == "true"
+
+
+_OPTION_RE = re.compile(r"^\s*(?:(❯|>)\s*)?(\d+)\.\s+(.+?)\s*$")
+_FOOTER_RE = re.compile(r"(enter to [a-z ]+|esc to [a-z ]+)", re.IGNORECASE)
+
+
+def dialog_on_screen(text: str | None) -> dict | None:
+    """The selection dialog an answer is waiting on: {"options": [{"n", "label",
+    "selected"}], "footer": str|None}, or None. A screen counts when its end
+    shows numbered options and a footer such as "Enter to confirm", or the
+    trust-style `❯ 1.` cursor line. Answer it with `podbay key`."""
+    if not screen_waits_for_input(text):
+        return None
+    lines = [line for line in (text or "").splitlines() if line.strip()][-25:]
+    options = []
+    footer = None
+    for line in lines:
+        m = _OPTION_RE.match(line)
+        if m:
+            options.append({"n": int(m.group(2)), "label": m.group(3), "selected": bool(m.group(1))})
+        elif "enter to" in line.lower() or "esc to" in line.lower():
+            f = _FOOTER_RE.findall(line)
+            footer = " · ".join(x.strip() for x in f) or line.strip()
+    if not options and footer is None:
+        return None
+    return {"options": options, "footer": footer}
+
+
 _BOX_LINE_RE = re.compile(r"^\s*❯ ?(.*)$")
 _RULE_RE = re.compile(r"^\s*─{3,}")
 BOX_RULE_WITHIN = 30
