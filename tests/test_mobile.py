@@ -191,7 +191,7 @@ def test_session_is_made_again_when_the_credentials_file_changes(tmp_path, monke
 
 def test_store_table_follows_a_new_session(monkeypatch):
     # The message table kept the first session's key for the life of the
-    # screen, 2 hours after a rotation (2026-12-05).
+    # screen, 2 hours after a rotation.
     made = []
 
     class FakeSession:
