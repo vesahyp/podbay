@@ -37,12 +37,18 @@ def repo_for_cwd(cwd: str) -> str:
         return p.name
 
 
+def home_repo(s: Session) -> str:
+    """The repo of the session: the directory `podbay open` was given when
+    it started it, else the folder it started in."""
+    return repo_for_cwd(s.opened_dir or s.cwd)
+
+
 def work_repo(s: Session) -> str:
     for repos in (s.repos_edited, s.repos_touched):
         others = sorted(r for r in repos if r != HOME_BASE)
         if others:
             return others[0]
-    return repo_for_cwd(s.cwd)
+    return home_repo(s)
 
 
 def _session_dict(s: Session, now: datetime, paused: dict[str, dict] | None = None, logged_out: set[str] | None = None) -> dict:
@@ -77,7 +83,7 @@ def _session_dict(s: Session, now: datetime, paused: dict[str, dict] | None = No
         "session_id": s.session_id,
         "pid": s.pid,
         "cwd": s.cwd,
-        "repo": repo_for_cwd(s.cwd),
+        "repo": home_repo(s),
         # The repo the session works in: edited first, else touched, the home
         # base only when nothing else. What the board shows.
         "work_repo": work_repo(s),

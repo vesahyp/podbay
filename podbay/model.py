@@ -164,6 +164,7 @@ class Session:
     opened_by: str | None = None
     # The model `podbay open --model` asked for; None for the default.
     opened_model: str | None = None
+    opened_dir: str | None = None  # the directory `podbay open` was given
 
     # True for a synthetic row built from an iTerm2 pane with no live
     # Claude registry entry -- a plain shell. tty/window_id identify the

@@ -265,6 +265,7 @@ def test_open_records_the_model_and_the_session_carries_it(tmp_path, monkeypatch
     assert "as claude on opus" in capsys.readouterr().out
     entries = opened_mod.read()
     assert entries[-1]["model"] == "opus"
+    assert entries[-1]["dir"] == str(tmp_path)
     session = _selection_session("new", datetime.now(), tty="/dev/ttys008")
     session.started_at = datetime.fromisoformat(entries[-1]["opened_at"])
     assert opened_mod.opened_model(session, entries) == "opus"
@@ -372,3 +373,17 @@ def test_the_new_window_shell_cannot_ask_the_oh_my_zsh_update_question():
     assert "DISABLE_AUTO_UPDATE=true" in command
     # The variables come before the shell, so its startup files see them.
     assert command.index("DISABLE_UPDATE_PROMPT") < command.index("/bin/zsh")
+
+
+def test_inventory_repo_is_the_directory_podbay_open_was_given(tmp_path):
+    from podbay import inventory, opened as opened_mod
+    session = _selection_session("new", datetime.now(), tty="/dev/ttys008")
+    session.cwd = str(inventory.REPOS_DIR / "jeeves")
+    session.repos_touched, session.repos_edited = set(), set()
+    entry = {"tty": "/dev/ttys008", "opened_at": session.started_at.isoformat(), "session_id": session.session_id,
+             "dir": str(inventory.REPOS_DIR / "clavesa-dev")}
+    session.opened_dir = opened_mod.opened_dir(session, [entry])
+    assert inventory.home_repo(session) == "clavesa-dev"
+    assert inventory.work_repo(session) == "clavesa-dev"
+    session.opened_dir = None
+    assert inventory.home_repo(session) == "jeeves"

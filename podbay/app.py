@@ -2445,7 +2445,7 @@ def cmd_open(
         created = True
     caller = _calling_session(sessions, _ancestor_pids(os.getpid()))
     opened_at = datetime.now()
-    opened_mod.record(tty, name, caller.name if caller else None, opened_at, prompt=prompt, model=model)
+    opened_mod.record(tty, name, caller.name if caller else None, opened_at, prompt=prompt, model=model, directory=target_dir)
     if wait <= 0:
         print(f"typed into {where} as {account.label}{voice.model_note(model)}: {launch_dir}")
         return

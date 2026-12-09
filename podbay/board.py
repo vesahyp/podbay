@@ -283,8 +283,15 @@ def stale_lines(found: dict[str, list[dict]], payload: dict, headlines: dict[str
             out.append({"key": key, "kind": kind, "why": item["stale"], "words": item["stale_words"],
                         "name": s.get("name") or key[:8], "title": s.get("title") or item["project"],
                         "text": item["text"]})
-    live = {s.get("session_id") for s in payload.get("sessions", [])} | {s.get("short_id") for s in payload.get("sessions", [])}
+    live_sessions = payload.get("sessions", [])
+    live = {s.get("session_id") for s in live_sessions} | {s.get("short_id") for s in live_sessions} | {s.get("name") for s in live_sessions}
+    # A line keyed by something other than a session id (Head Jeeves keys by
+    # topic, "progress:event-props") is not over while a live session works
+    # in its repo: the key says nothing about whether the session ended.
+    live_repos = {r for s in live_sessions for r in (s.get("work_repo"), s.get("repo")) if r and r != HOME_BASE}
     for key, headline in headlines.items():
+        if headline.get("repo") in live_repos:
+            continue
         if key not in live and headline.get("kind") == "progress" and headline.get("text"):
             out.append({"key": key, "kind": "progress", "why": "ended", "words": "the session has ended",
                         "name": key[:8], "title": str(headline.get("repo") or key[:8]),

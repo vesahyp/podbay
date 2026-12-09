@@ -204,3 +204,13 @@ def test_each_stale_line_is_told_once_per_reason(tmp_path):
     board.save_told({"a": "idle"}, path)
     assert board.load_told(path) == {"a": "idle"}
     assert board.load_told(tmp_path / "missing.json") == {}
+
+
+def test_a_line_keyed_by_topic_is_not_ended_while_a_session_works_in_its_repo():
+    payload = {"sessions": [_session(session_id="s-live", name="clavesa-event-props", state="working", age_seconds=6,
+                                     repo="jeeves", work_repo="clavesa-dev")]}
+    headlines = {"progress:event-props": {"kind": "progress", "text": "Adding event props", "repo": "clavesa-dev"},
+                 "progress:gone": {"kind": "progress", "text": "Old work", "repo": "sora"}}
+    found = board.collect(payload, NOW, headlines)
+    keys = {line["key"] for line in board.stale_lines(found, payload, headlines)}
+    assert keys == {"progress:gone"}
