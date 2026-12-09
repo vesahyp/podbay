@@ -387,3 +387,12 @@ def test_inventory_repo_is_the_directory_podbay_open_was_given(tmp_path):
     assert inventory.work_repo(session) == "clavesa-dev"
     session.opened_dir = None
     assert inventory.home_repo(session) == "jeeves"
+
+
+def test_an_old_launch_without_dir_gets_it_from_its_prompt():
+    from podbay import opened as opened_mod
+    session = _selection_session("new", datetime.now(), tty="/dev/ttys008")
+    entry = {"tty": "/dev/ttys008", "opened_at": session.started_at.isoformat(), "session_id": session.session_id,
+             "prompt": "The work is in /Users/x/Repositories/clavesa-dev.\n\nDo it."}
+    assert opened_mod.opened_dir(session, [entry]) == "/Users/x/Repositories/clavesa-dev"
+    assert opened_mod.opened_dir(session, [{**entry, "prompt": "No target."}]) is None

@@ -33,6 +33,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -49,6 +50,7 @@ KEEP = timedelta(days=14)
 # tty is somebody else's.
 START_SLACK = timedelta(seconds=5)
 START_WITHIN = timedelta(minutes=10)
+_WORK_IN_RE = re.compile(r"The work is in (.+?)\.(?:\s|$)")
 
 
 def read(path: Path | None = None) -> list[dict]:
@@ -181,7 +183,13 @@ def opened_dir(session: Session, entries: list[dict]) -> str | None:
     """The directory `podbay open` was given for `session`: the repo it
     works in, where the session itself starts in the home base."""
     found = launch(session, entries)
-    return found.get("dir") if found else None
+    if not found:
+        return None
+    if found.get("dir"):
+        return found["dir"]
+    # A launch recorded before `dir` existed: the first prompt names it.
+    match = _WORK_IN_RE.match(found.get("prompt") or "")
+    return match.group(1) if match else None
 
 
 def opened_model(session: Session, entries: list[dict]) -> str | None:
