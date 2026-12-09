@@ -116,7 +116,8 @@ and is never suggested; `podbay inventory` lists it under
 the board's machine section says the same. Each logged-in account shows the time
 left on its login. `podbay notify` pushes a warning 24 hours and 1 hour
 before a login ends (not at night unless under 2 hours are left), and one
-line the moment a session answers "Login expired". How the end is known:
+line when the login has ended, with or without a session on the account
+(held until 07:00 at night). How the end is known:
 `docs/login-expiry.md`.
 
 `podbay open` starts claude in a terminal sitting at an empty shell prompt

@@ -613,6 +613,12 @@ def login_expired_push(account: str) -> str:
     return f"The {account} login has expired and its sessions have stopped. Run /login in a session on {account}."
 
 
+def login_ended_push(account: str) -> str:
+    """The push when an account's login has ended, with or without a session
+    on it (logins.py)."""
+    return f"The {account} login has ended. Run /login in a session on {account}."
+
+
 def login_ends_line(ends: dict[str, float], now: float) -> str:
     """The inventory's line: each logged-in account and its time left."""
     return "logins: " + ", ".join(f"{a} ends in {time_left(t - now)}" for a, t in sorted(ends.items()))

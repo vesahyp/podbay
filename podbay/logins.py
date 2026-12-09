@@ -14,6 +14,15 @@ names the account at once. One per account until a new login: the next
 marks a login. An answer older than EXPIRED_MAX_AGE when podbay first sees
 it is not pushed, so a restart does not send old news.
 
+When an account's login ends, whether or not any session runs on it, one push
+says so (`ended`): the account had a known deadline and now has none because
+the deadline passed or the keychain item is logged out. One per login, shared
+with the session push above so a logout never gives two. None between
+QUIET_FROM and QUIET_TO: it is held and goes at QUIET_TO. The deadline moves
+once: after the refresh token's end it becomes the last access token's end,
+later by up to 8 hours (2026-12-08, 06:49 then 09:46). The warnings follow
+the new deadline, so a moved login warns again for the new end.
+
 The state lives in logins.json, so a restart of the screen does not push
 twice. Nothing here reads or writes a token.
 """
@@ -77,7 +86,8 @@ def warning_due(deadline: float, sent: list[str], now: datetime) -> str | None:
 
 
 def step(
-    state: dict, deadlines: dict[str, float], expired: dict[str, datetime], now: datetime
+    state: dict, deadlines: dict[str, float], expired: dict[str, datetime], now: datetime,
+    logged_out: set[str] | frozenset[str] = frozenset(),
 ) -> tuple[list[str], dict]:
     """The lines to push and the new state. `deadlines`: account -> when its
     login ends. `expired`: account -> the newest "Login expired" answer in
@@ -92,6 +102,18 @@ def step(
             lines.append(voice.login_ending(account, deadline - now.timestamp(), datetime.fromtimestamp(deadline)))
             sent = sent + ([EARLY, LATE] if due == LATE else [EARLY])
         state["warned"][account] = {"deadline": deadline, "sent": sent}
+    if not quiet(now):
+        for account, record in sorted(state["warned"].items()):
+            if account in deadlines:
+                continue
+            login = record.get("deadline")
+            if login is None or not (account in logged_out or login <= now.timestamp()):
+                continue
+            done = state["expired"].get(account)
+            if done is not None and done.get("login") == login:
+                continue
+            lines.append(voice.login_ended_push(account))
+            state["expired"][account] = {"at": now.isoformat(), "login": login}
     for account, at in sorted(expired.items()):
         login = deadlines.get(account) or (state["warned"].get(account) or {}).get("deadline")
         done = state["expired"].get(account)
@@ -115,13 +137,13 @@ def newest_expired(sessions) -> dict[str, datetime]:
 
 def check(
     deadlines: dict[str, float], sessions, now: datetime, send: Callable[[str], tuple[bool, str]],
-    path: Path = STATE_PATH,
+    path: Path = STATE_PATH, logged_out: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
     """One pass: push what is due through `send` and record it. A line that
     does not go out is not recorded as sent, so the next pass tries again.
     Returns the lines sent."""
     state = read_state(path)
-    lines, new_state = step(state, deadlines, newest_expired(sessions), now)
+    lines, new_state = step(state, deadlines, newest_expired(sessions), now, logged_out)
     sent = []
     for line in lines:
         ok, reason = send(line)

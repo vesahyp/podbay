@@ -1420,7 +1420,10 @@ class PodbayApp(App):
     @work(thread=True, exclusive=True, group="logins")
     def _logins_worker(self, sessions: list[Session]) -> None:
         try:
-            logins_mod.check(login_deadlines(self._accounts), sessions, datetime.now(), notify_mod.send)
+            logins_mod.check(
+                login_deadlines(self._accounts), sessions, datetime.now(), notify_mod.send,
+                logged_out=logged_out_labels(self._accounts),
+            )
         except Exception:  # noqa: BLE001 -- the check must never take the screen down
             log.warning("login check failed", exc_info=True)
 

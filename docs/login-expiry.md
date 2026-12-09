@@ -60,9 +60,18 @@ could not be refreshed" from `claude -p`.
 - The screen checks once a minute and pushes through `podbay notify`: 24
   hours before the end and 1 hour before. No push between 23:00 and 07:00
   unless under 2 hours are left; a warning held at night goes at 07:00.
+- When the login has ended, one push says so, with or without a session on
+  the account: the account had a deadline and now has none, because the
+  deadline passed or the keychain item is logged out. Held until 07:00 at
+  night. Before 2026-12-09 only a session answering "Login expired" caused
+  a push, so a logout with no session open (urbangreen, 2026-12-08) went
+  unnoticed.
 - When a session answers "Login expired", one push names the account at
-  once, and the board marks the session "login expired". One push per
-  account until the next `/login`.
+  once, and the board marks the session "login expired". The two pushes
+  share one marker: one push per account until the next `/login`.
+- The deadline moves once: the refresh token's end first, then the last
+  access token's end, up to 8 hours later (06:49 then 09:46 on 2026-12-08).
+  The warnings follow the new end, so a moved login warns again.
 
 The fix is always the same: run `/login` in a session on that account.
 Nothing in podbay prints, logs or stores a token.

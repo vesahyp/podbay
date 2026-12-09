@@ -157,3 +157,65 @@ def test_inventory_and_accounts_show_the_time_left(tmp_path):
     personal = Account("personal", tmp_path / ".claude-personal")
     entry = quota.account_entry(personal, {}, None, now, logged_in=True, login_ends_at=ends["personal"])
     assert "login ends in 3 d 5 h" in quota.render(quota.payload([entry]))
+
+
+def test_one_push_when_a_login_ends_with_no_session_running():
+    # The 2026-12-08 case: warned, then the login ended with no session open.
+    end = (NOON + timedelta(hours=3)).timestamp()
+    _, state = _run({"urbangreen": end}, at=NOON + timedelta(hours=2, minutes=10))
+    # Still before the end and unreadable: nothing.
+    lines, state = _run({}, at=NOON + timedelta(hours=2, minutes=30), state=state)
+    assert lines == []
+    # Past the end, gone from the deadlines: one push, then never again.
+    lines, state = _run({}, at=NOON + timedelta(hours=3, minutes=1), state=state)
+    assert lines == ["The urbangreen login has ended. Run /login in a session on urbangreen."]
+    lines, state = _run({}, at=NOON + timedelta(hours=4), state=state, )
+    assert lines == []
+
+
+def test_logged_out_before_the_deadline_pushes_once_and_a_session_answer_adds_none():
+    end = (NOON + timedelta(days=5)).timestamp()
+    _, state = _run({"personal": end})
+    lines, state = logins.step(state, {}, {}, NOON + timedelta(hours=1), {"personal"})
+    assert len(lines) == 1 and "has ended" in lines[0]
+    lines, state = logins.step(state, {}, {"personal": NOON + timedelta(hours=1)}, NOON + timedelta(hours=1), {"personal"})
+    assert lines == []
+    # A new login, then its end, pushes again.
+    end2 = (NOON + timedelta(days=40)).timestamp()
+    _, state = _run({"personal": end2}, at=NOON + timedelta(days=2), state=state)
+    lines, _ = logins.step(state, {}, {}, NOON + timedelta(days=3), {"personal"})
+    assert len(lines) == 1
+
+
+def test_the_ended_push_is_held_at_night_until_07():
+    end = datetime(2026, 10, 14, 22, 0).timestamp()
+    _, state = _run({"urbangreen": end}, at=datetime(2026, 10, 14, 21, 30))
+    lines, state = _run({}, at=datetime(2026, 10, 14, 23, 30), state=state)
+    assert lines == []
+    lines, state = _run({}, at=datetime(2026, 10, 15, 6, 59), state=state)
+    assert lines == []
+    lines, state = _run({}, at=datetime(2026, 10, 15, 7, 0), state=state)
+    assert len(lines) == 1
+
+
+def test_a_deadline_that_moves_later_is_no_end_and_warns_for_the_new_end():
+    # Refresh token ends 06:49, the last access token 09:46.
+    first = datetime(2026, 10, 14, 12, 0).timestamp()
+    moved = datetime(2026, 10, 14, 14, 56).timestamp()
+    _, state = _run({"urbangreen": first}, at=datetime(2026, 10, 14, 11, 30))
+    lines, state = _run({"urbangreen": moved}, at=datetime(2026, 10, 14, 12, 5), state=state)
+    # Not an end: no "has ended". The new end gets its own two warnings.
+    assert len(lines) == 1 and "ends in 2 h 51 min" in lines[0]
+    lines, state = _run({"urbangreen": moved}, at=datetime(2026, 10, 14, 13, 56, 30), state=state)
+    assert len(lines) == 1 and "ends in 59 min" in lines[0]
+    lines, _ = _run({}, at=datetime(2026, 10, 14, 14, 57), state=state)
+    assert len(lines) == 1 and "has ended" in lines[0]
+
+
+def test_check_passes_logged_out_through(tmp_path):
+    path = tmp_path / "logins.json"
+    sent = []
+    send = lambda line: (sent.append(line) or (True, ""))
+    logins.check({"x": NOON.timestamp() + 5 * 86400}, [], NOON, send, path)
+    logins.check({}, [], NOON + timedelta(hours=1), send, path, logged_out={"x"})
+    assert len(sent) == 1 and "has ended" in sent[0]
