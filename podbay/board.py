@@ -288,7 +288,9 @@ def stale_lines(found: dict[str, list[dict]], payload: dict, headlines: dict[str
     # A line keyed by something other than a session id (Head Jeeves keys by
     # topic, "progress:event-props") is not over while a live session works
     # in its repo: the key says nothing about whether the session ended.
-    live_repos = {r for s in live_sessions for r in (s.get("work_repo"), s.get("repo")) if r and r != HOME_BASE}
+    # The home repo counts like any other: only Head Jeeves itself, which
+    # always sits there, is left out.
+    live_repos = {s.get("work_repo") or s.get("repo") for s in live_sessions if not s.get("head_jeeves")} - {None, ""}
     for key, headline in headlines.items():
         if headline.get("repo") in live_repos:
             continue

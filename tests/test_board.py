@@ -214,3 +214,16 @@ def test_a_line_keyed_by_topic_is_not_ended_while_a_session_works_in_its_repo():
     found = board.collect(payload, NOW, headlines)
     keys = {line["key"] for line in board.stale_lines(found, payload, headlines)}
     assert keys == {"progress:gone"}
+
+
+def test_a_topic_line_in_the_home_repo_is_not_ended_while_a_session_works_there():
+    payload = {"sessions": [_session(session_id="744f3021", name="node-security-dec9", state="working", repo="jeeves",
+                                     work_repo="jeeves"),
+                            _session(session_id="hj", name="head-jeeves", repo="jeeves", work_repo="jeeves", head_jeeves=True)]}
+    headlines = {"progress:node-security": {"kind": "progress", "text": "Node security", "repo": "jeeves"}}
+    found = board.collect(payload, NOW, headlines)
+    assert board.stale_lines(found, payload, headlines) == []
+    # With only Head Jeeves live in the home repo, the line is over.
+    payload["sessions"] = payload["sessions"][1:]
+    keys = {line["key"] for line in board.stale_lines(board.collect(payload, NOW, headlines), payload, headlines)}
+    assert keys == {"progress:node-security"}
