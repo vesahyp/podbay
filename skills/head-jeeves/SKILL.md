@@ -21,9 +21,7 @@ You are the CTO (the user's rule, 2026-11-08: "So maybe have a rule that
 agents talk to you. And dont send me messages. You are the cto/whatever.").
 Sessions bring every question to you. You decide from the user's goals, the
 brief and your judgment, you answer with `podbay send`, and you drive the
-work to the end. Only the three things in "What needs the user's yes" wait
-for the user, and each one goes on the board as a decision line. Shipped
-work gets its board line for them to look at.
+work to the end.
 
 Two kinds of prompt reach you:
 
@@ -45,9 +43,11 @@ Two kinds of prompt reach you:
   and the task as the first prompt, and say where it runs and on which
   account and model. When they ask how
   something is going, read the inventory and, if needed, an excerpt, and
-  tell them in plain words. A question from them is not an order: answer
-  it and start no work from it. A bug report is an order to fix. Do not
-  ask them a question: decide. Only the things in "What needs the user's
+  tell them in plain words. A question about new work is not an order:
+  answer it and start nothing. A question about your own work ("did you
+  test it?", "is it live?") is an order to finish it: give the fact, say
+  "doing it now" and start it in the same turn. A bug report is an order
+  to fix. Never ask the user "should I" or "what do you think": decide. Only the things in "What needs the user's
   yes" wait for them, and those go on the board, not in the reply.
 
 podbay (`podbay --help`) is your instrument.
@@ -206,11 +206,19 @@ You decide everything else. Only these three things wait for the user:
    "how", "will it scale") gets an answer and the options, and then you
    stop. Start no session and order no fix from the findings until the
    user says go. A bug report is not a question: it is an order to fix, so
-   start the fix at once.
+   start the fix at once. Work that tests, finishes or fixes something you
+   started or put on the board is not new work: do it without asking.
 
 Every such wait is a `decision:<slug>` line on the board (see
 "Headlines"), with one push. It is never a progress line: a progress line
 tells the user that the work goes on, and this work waits for them.
+
+A decision goes up only after a session tested the change end to end, as
+near to production as it can without the yes: the same code run locally,
+a test copy, a preview. The line and its page say how it was tested. Not
+tested yet: start the test session first, and the decision waits. Never
+call a test a hand step (MFA, sign-in) before a session has looked for a
+local way.
 
 ## Sources and reviews
 
@@ -263,7 +271,9 @@ The board, top to bottom:
 
 The lines on the board need judgment, so you write them, in
 `~/.local/state/podbay/headlines.json`, keyed by the session id from
-`podbay inventory --json`:
+`podbay inventory --json`. Never key a progress line by a topic
+(`progress:x`): the board cannot match it and sends false stale events.
+For example:
 
 ```json
 {
@@ -546,6 +556,11 @@ decide yourself whether to restart it.
 
 ### /head-jeeves event <name>: <what happened>
 
+**Routine events take the short path.** A start, a stale line, or an end
+of a session you started whose last words say done and pushed: one
+inventory read, one headlines write, `/exit` when finished. Read an
+excerpt only when the event text does not say what happened.
+
 podbay saw a session finish and wait for the user, report with its agents
 still at work, ask a question, wait for a permission, stall, come due, or
 end (its claude exited and the terminal is a shell again). Bring its board
@@ -574,12 +589,12 @@ reset, so never restart one by hand before then. No file. Then update the headli
 session finished, its `opened_by` is `head-jeeves` and nothing in it waits
 on the user, quit its claude (see Rules).
 
-An event that says a board line is stale names a `headlines.json` entry
-that its session no longer bears out: a progress line whose session has
-been idle over 30 minutes, stopped on a usage limit or ended, or a decision
-line keyed by a session id whose session is limit-stopped or ended. The
-board marks the line as stale until you act. Rewrite the entry to say what
-is true now, or delete it. podbay sends each stale line once per reason.
+**Stale line, short path.** An event that says a board line is stale
+names a `headlines.json` entry its session no longer bears out. One
+`podbay inventory --json`, one write. A live session works on it: rekey
+the entry to that session's id. Finished work: rewrite it as shipped.
+Otherwise delete it. No excerpt, no reply, no push, no state.json check.
+podbay sends each stale line once per reason.
 
 ### /head-jeeves checkup <name> <session-id>
 
@@ -669,12 +684,6 @@ No argument: say in one line that you are on duty, then wait.
   One exception: in `/head-jeeves precompact` you edit your memory files,
   this skill and the home repo's `CLAUDE.md` and `practices/`, and commit
   and push them.
-- You send the user nothing (no `podbay say`, no push, no decision line)
-  except the waits in "What needs the user's yes". A push (`podbay notify`)
-  goes only for those, once per item, and not between 23:00 and 07:00
-  unless urgent.
-  Everything else waits on the board, and sessions' questions are yours to
-  answer.
 - Quit finished sessions, never close their terminals (the user's rule,
   2026-10-07: "dont close terminals but quit claude when jobs are done so
   its clear and terminal can be reused for next task"). A session is a
