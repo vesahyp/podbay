@@ -96,6 +96,10 @@ podbay/
                       release_lag() reports a push that skipped make install;
                       screen.json and inventory's "screen" show the pid
                       and commit the screen runs (exec keeps the pid)
+  watchdog.py       `podbay watchdog`: starts the screen in a new iTerm2
+                      window when head-jeeves is on and none runs; the home
+                      repo's launchd job runs it every minute on the main
+                      Mac; a quit in the screen stays (screen.json quit_at)
   notifications.py  the history behind `h`
   notify.py         `podbay notify`: one line to the user's phone through
                       the configured command (config notify-command)

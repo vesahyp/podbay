@@ -345,6 +345,13 @@ you in one line there; you can ask him what is going on, tell him to start
 a session somewhere with a task (`podbay open`), or to pass a message to a
 session (`podbay send`), and he does it and reports back.
 
+He lives only while a screen runs, so the screen has a watchdog: `podbay
+watchdog` opens a new iTerm2 window with the screen when head-jeeves is on
+and no screen runs, and pushes one line with how the last one ended. The
+launchd job podbay-watchdog in the home repo runs it every minute on
+the main Mac. A quit in the screen (q) is on purpose and stays; a signal, a
+crash or a closed tab brings the screen back within a minute or two.
+
 The board says, by project, what needs a decision from you, what is ready
 for you to test (with its URL and the steps), what finished today and what
 is in progress, then the machine, the nightly jobs and the clavesa run

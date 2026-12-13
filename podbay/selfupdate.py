@@ -89,6 +89,25 @@ def record_screen(path: Path = SCREEN_PATH, root: Path = ROOT) -> None:
         pass
 
 
+def record_quit(path: Path = SCREEN_PATH) -> None:
+    """Mark in screen.json that the screen ended by a quit in the screen
+    itself, so `podbay watchdog` does not start it again. The next start
+    writes a new screen.json without the mark."""
+    try:
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict):
+            record = {}
+    except (OSError, ValueError):
+        record = {}
+    record["quit_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(record) + "\n")
+        tmp.replace(path)
+    except OSError:
+        pass
+
+
 def _alive(pid: object) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False

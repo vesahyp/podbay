@@ -3087,6 +3087,8 @@ def main() -> None:
     notify_parser.add_argument("--no-url", action="store_true", help="no link at all")
     notify_parser.add_argument("--line", default=None, metavar="ID", help="open this line's reply sheet in the phone app (a session id; needs mobile-url)")
 
+    sub.add_parser("watchdog", help="start the screen in a new iTerm2 window when it is not running and head-jeeves is on; launchd runs it every minute on the main Mac (see podbay/watchdog.py)")
+
     config_parser = sub.add_parser("config", help="show or set a podbay setting (see podbay/config.py)")
     config_parser.add_argument("key", nargs="?", choices=sorted(config.KEYS), help="the setting; none lists them all")
     config_parser.add_argument("value", nargs="?", help="the new value; none prints the current one; '' clears it")
@@ -3133,9 +3135,14 @@ def main() -> None:
     args = parser.parse_args()
     logs.configure()
     logs.install_excepthook()
-    log.info("start pid=%d argv=%s", os.getpid(), sys.argv[1:])
+    if args.command != "watchdog":  # every minute: its start lines would bury the rest
+        log.info("start pid=%d argv=%s", os.getpid(), sys.argv[1:])
 
-    if args.command == "config":
+    if args.command == "watchdog":
+        from . import watchdog
+
+        sys.exit(watchdog.main())
+    elif args.command == "config":
         cmd_config(args.key, args.value)
     elif args.command == "list":
         cmd_list()
@@ -3219,6 +3226,8 @@ def run_screen(app: "PodbayApp") -> None:
         leave(f"crash={type(error).__name__}: {error}", 1)
     logs.restore_terminal()
     log.info("exit return_code=%s%s", app.return_code, " (forced)" if app._force_quit else "")
+    if not app._restart:
+        selfupdate.record_quit()  # on purpose: the watchdog leaves it down
     if app._restart:
         logging.shutdown()
         selfupdate.restart(sys.argv[1:])
