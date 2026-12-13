@@ -55,7 +55,9 @@ make live-backfill  rebuild today and yesterday's rows from the log files on S3
 ## Layout
 
 ```
-bin/podbay          launcher: execs uv run from its own location
+bin/podbay          launcher: execs uv run from its own location; the
+                      screen it starts again after a signal or a crash
+                      while head-jeeves is on (tests/test_launcher.py)
 scripts/release     moves .release/ (a worktree at origin/main) to a
                       new commit after its tests pass
 statusline.sh       the Claude Code status line for every account; saves
@@ -96,10 +98,6 @@ podbay/
                       release_lag() reports a push that skipped make install;
                       screen.json and inventory's "screen" show the pid
                       and commit the screen runs (exec keeps the pid)
-  watchdog.py       `podbay watchdog`: starts the screen in a new iTerm2
-                      window when head-jeeves is on and none runs; the home
-                      repo's launchd job runs it every minute on the main
-                      Mac; a quit in the screen stays (screen.json quit_at)
   notifications.py  the history behind `h`
   notify.py         `podbay notify`: one line to the user's phone through
                       the configured command (config notify-command)
