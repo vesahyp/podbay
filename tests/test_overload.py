@@ -143,3 +143,30 @@ def test_the_screen_sends_the_event_once_and_retries_when_it_did_not_arrive(tmp_
     health["history"] = [{"at": now - 60 * i, "load": 3, "cpu": 10} for i in range(5, -1, -1)]
     app._check_overload(health)
     assert sent[-1].startswith("/head-jeeves overload-cleared") and not overload.read_state()["episode"]
+
+
+def test_minutes_after_a_wake_do_not_count():
+    loads = [62, 60, 66, 70, 64, 62]
+    pts = _points(loads)
+    assert overload.assess(pts, 8, T)[0] == overload.HIGH
+    # the display came on at the start of the window: the grace period covers it
+    assert overload.assess(pts, 8, T, wake=pts[0]["at"] - 10) == (None, None)
+    # an old wake does not matter
+    assert overload.assess(pts, 8, T, wake=T - 3600)[0] == overload.HIGH
+
+
+def test_a_gap_in_the_samples_marks_a_sleep():
+    pts = _points([62, 60, 66, 70, 64, 62])
+    for p in pts[:2]:
+        p["at"] -= 3600  # a sleep before the third sample
+    assert overload.assess(pts, 8, T) == (None, None)
+
+
+def test_parse_wake_reads_display_on_and_wake_lines():
+    log = (
+        "2026-12-13 08:04:07 +0200 Notification        \tDisplay is turned on     \n"
+        "2026-12-13 10:40:50 +0200 Notification        \tDisplay is turned on     \n"
+        "2026-12-13 09:00:57 +0200 Assertions          \tPID 1(x) ClientDied\n"
+    )
+    assert overload.parse_wake(log) == datetime(2026, 12, 13, 10, 40, 50).timestamp()
+    assert overload.parse_wake("") is None

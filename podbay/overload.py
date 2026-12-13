@@ -18,6 +18,11 @@ machine history, one sample a minute (machine.jsonl):
   keeps a load that hovers near one of them from flapping.
 - anything between: no change.
 
+The minutes after a wake or unlock never count: the load is always high
+for a few minutes then. Samples before the last display-on or wake in the
+pmset log (or the end of a gap in the samples) plus GRACE are left out, so
+the first verdict comes about ten minutes after the wake.
+
 An episode starts at the first overloaded verdict and ends at the first
 normal one. At most one "overload" event per episode, and only while two or
 more sessions work that are not paused; none either when the paused set is
@@ -32,6 +37,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
+import subprocess
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -52,7 +59,48 @@ CLEAR_FACTOR = 2.0
 # Working sessions it takes before pausing one makes sense.
 MIN_WORKING = 2
 
+# After a wake or an unlock the load is high for a few minutes (2026-12-13:
+# load 62 for 4 min after the display came on, and Head Jeeves paused a
+# session for nothing). The samples of that time do not count: the window
+# starts GRACE after the wake.
+GRACE = 5 * 60
+# Samples further apart than this mean the Mac slept (a minute is 60 to 75 s).
+SLEEP_GAP = 150
+
 HIGH, NORMAL = "high", "normal"
+
+_DISPLAY_ON = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \S+\s+Notification\s+Display is turned on", re.M)
+_WAKE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \S+\s+(?:Wake|DarkWake)\s+", re.M)
+
+
+def parse_wake(log_text: str) -> float | None:
+    """The time (epoch seconds, local) of the last display-on or wake line in
+    `pmset -g log` output, or None."""
+    last = None
+    for rx in (_DISPLAY_ON, _WAKE):
+        for m in rx.finditer(log_text):
+            t = datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").timestamp()
+            last = t if last is None or t > last else last
+    return last
+
+
+def read_wake() -> float | None:
+    """The last wake or display-on, from the pmset log. The log is long, so
+    this is only called when the load already looks like an overload."""
+    try:
+        out = subprocess.run(["pmset", "-g", "log"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return parse_wake(out)
+
+
+def sample_gap_wake(points: list[dict]) -> float | None:
+    """The end of the last gap between samples (a sleep), or None."""
+    pts = [p["at"] for p in points if p.get("at")]
+    for a, b in zip(reversed(pts[:-1]), reversed(pts[1:])):
+        if b - a > SLEEP_GAP:
+            return b
+    return None
 
 
 def _window(points: list[dict], now: float) -> list[dict] | None:
@@ -64,9 +112,15 @@ def _window(points: list[dict], now: float) -> list[dict] | None:
     return recent
 
 
-def assess(points: list[dict], cores: int, now: float) -> tuple[str | None, str | None]:
+def assess(points: list[dict], cores: int, now: float, wake: float | None = None) -> tuple[str | None, str | None]:
     """(HIGH, why) when the CPU has been overloaded for the whole window,
-    (NORMAL, None) when it has been clear of it, (None, None) otherwise."""
+    (NORMAL, None) when it has been clear of it, (None, None) otherwise.
+    Samples before `wake` + GRACE (and before the end of a gap in the
+    samples) are left out, so the minutes after a wake or unlock never
+    count."""
+    start = max([t for t in (wake, sample_gap_wake(points)) if t is not None], default=None)
+    if start is not None:
+        points = [p for p in points if p.get("at", 0) >= start + GRACE]
     recent = _window(points, now)
     if recent is None:
         return None, None

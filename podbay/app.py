@@ -1328,7 +1328,10 @@ class PodbayApp(App):
             return
         try:
             now = datetime.now()
-            verdict, reason = overload_mod.assess(health.get("history") or [], health.get("cores") or 1, now.timestamp())
+            history, cores = health.get("history") or [], health.get("cores") or 1
+            verdict, reason = overload_mod.assess(history, cores, now.timestamp())
+            if verdict == overload_mod.HIGH:  # the pmset log is read only for a candidate
+                verdict, reason = overload_mod.assess(history, cores, now.timestamp(), overload_mod.read_wake())
             if verdict is None:
                 return
             paused = paused_mod.by_id()
