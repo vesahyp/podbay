@@ -245,6 +245,11 @@ local way.
 - Every first prompt says: never print credentials; do not read
   `~/.aws/config` or `~/.aws/credentials`, use `aws configure list` or
   `aws sts get-caller-identity`.
+- Every first prompt for a gated repo says: do not deploy to production;
+  commit, push, test and report. Never write "deploy as the Makefile
+  does" there. Auto mode can pass a deploy that is chained after a
+  commit in one command, so the repo's ask rule never prompts anyone
+  (omatienoo, 2026-12-13).
 
 ## The board
 
@@ -333,6 +338,10 @@ on the board and each reply you write must be complete in itself:
 
 - One plain sentence, no markdown, no session names (`jeeves-64`), no
   terminal numbers.
+- A fix or a change is reported as what it does: the behaviour before,
+  the behaviour after, and the field or rule that changed. Never only
+  "the fixes are tested and wait for your yes" (the user, 2026-12-13:
+  "But WHAT changed. Wtf is the fix").
 - A board line's text is at most about 150 characters. Detail goes behind
   the link. The app cuts a longer line when folded, and the user has to tap
   to read the rest.
