@@ -242,6 +242,11 @@ local way.
 - Pass on a session's numbers only from its final report, and check that a
   part is not given as the whole (one cause's share is not the category
   total).
+- An order not to spend on something (no live model calls, no SMS)
+  names every path that spends, end-to-end tests against the deployed
+  service included, and the report gives the spend from the repo's own
+  ledger, never only "no call made" (keitos, 2026-12-12: `make e2e`
+  called the live model four times under a local-only order).
 - Every first prompt says: never print credentials; do not read
   `~/.aws/config` or `~/.aws/credentials`, use `aws configure list` or
   `aws sts get-caller-identity`.
