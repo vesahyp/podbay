@@ -36,7 +36,7 @@ def test_cmd_config_prints_and_sets(tmp_path, monkeypatch, capsys):
     path = tmp_path / "config.json"
     monkeypatch.setattr(config, "CONFIG_PATH", path)
     cmd_config(None, None)
-    assert capsys.readouterr().out == "head-jeeves = \nhead-jeeves-account = \nhead-jeeves-compact-at = \nhome-repo = \nmobile = \nmobile-bucket = \nmobile-cron-dir = \nmobile-profile = \nmobile-push-command = \nmobile-pushes-file = \nmobile-pushes-table = \nmobile-releases-file = \nmobile-runs-file = \nmobile-spend-file = \nmobile-table = \nmobile-url = \nnever-suggest-models = \nnotify-command = \nreview-model = \nspare-terminals = \nuser-name = \nvoice = \n"
+    assert capsys.readouterr().out == "head-jeeves = \nhead-jeeves-account = \nhead-jeeves-compact-at = \nhead-jeeves-model = \nhome-repo = \nmobile = \nmobile-bucket = \nmobile-cron-dir = \nmobile-profile = \nmobile-push-command = \nmobile-pushes-file = \nmobile-pushes-table = \nmobile-releases-file = \nmobile-runs-file = \nmobile-spend-file = \nmobile-table = \nmobile-url = \nnever-suggest-models = \nnotify-command = \nspare-terminals = \nuser-name = \nvoice = \n"
     cmd_config("home-repo", "jeeves")
     assert "home-repo = jeeves" in capsys.readouterr().out
     cmd_config("home-repo", None)
@@ -50,3 +50,16 @@ def test_never_suggest_models_defaults_to_fable(tmp_path):
     assert config.never_suggest_models(path) == ["fable", "sonnet"]
     config.set_value("never-suggest-models", "none", path)
     assert config.never_suggest_models(path) == []
+
+
+def test_head_jeeves_model_defaults_to_1m_opus(tmp_path):
+    path = tmp_path / "config.json"
+    assert config.head_jeeves_model(path) == "opus[1m]"
+    config.set_value("head-jeeves-model", "sonnet", path)
+    assert config.head_jeeves_model(path) == "sonnet"
+
+
+def test_head_jeeves_model_reads_the_old_key(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"review_model": "haiku"}')
+    assert config.head_jeeves_model(path) == "haiku"

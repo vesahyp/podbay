@@ -94,7 +94,7 @@ podbay config home-repo jeeves   # the repo under ~/Repositories you launch ever
 podbay config voice off          # HAL stops remarking on what changed (on | off; default on)
 podbay config head-jeeves on     # keep a Head Jeeves session running and send it work (default off)
 podbay config head-jeeves-account personal   # the account he runs as (default: the default account)
-podbay config review-model sonnet   # the model Head Jeeves runs on (default: the account's own)
+podbay config head-jeeves-model opus   # the model Head Jeeves runs on, at every start (default opus[1m]: Opus with the 1M window)
 podbay config head-jeeves-compact-at 60   # compact Head Jeeves in place at this context use (a /head-jeeves precompact first), idle only, once per 30 min (default 60; off never)
 podbay config spare-terminals 3   # free terminals kept; podbay closes the oldest extras (default 3)
 podbay config notify-command "~/bin/push --tag ''"   # what `podbay notify` runs; empty (default) means off
@@ -322,8 +322,8 @@ two hours he says so once. Remarks are toasts and go into the `h` history.
 When a session goes south, the agent in it is the wrong one to ask why. Head
 Jeeves is a standing Claude Code session of his own, named `head-jeeves`,
 that reads the other sessions and says what he sees. podbay starts him from
-the home repo when none is live (`podbay config head-jeeves on`, on the
-account's default model unless `podbay config review-model` says otherwise)
+the home repo when none is live (`podbay config head-jeeves on`, on Opus with
+the 1M token window unless `podbay config head-jeeves-model` says otherwise)
 and sends him work as prompts:
 
 - the moment a session's prompts turn heated: `/head-jeeves checkup`, at

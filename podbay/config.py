@@ -14,9 +14,11 @@ Keys:
               repo, see skills/head-jeeves) and sends it work: every event
               HAL toasts, and a checkup when a session turns heated.
               Default off: it is a session that spends tokens.
-  review_model  the model Head Jeeves runs on (`claude --model`). Empty, the
-              default, means the account's own default model: he carries
-              every conversation with you, so he gets the brains.
+  head_jeeves_model  the model Head Jeeves runs on (`claude --model`), used
+              at every start and restart. Default opus[1m]: Opus with the 1M
+              token window, because 400k fills up too fast for a session that
+              carries every conversation. Any alias or full id works. The old
+              key review_model is still read when this one is unset.
   head_jeeves_account  the account label he runs as (see accounts.py), so
               he is the session your phone shows when that account bridges
               at startup. Default: the default account.
@@ -89,7 +91,7 @@ KEYS = {
     "head-jeeves": "head_jeeves",
     "head-jeeves-account": "head_jeeves_account",
     "head-jeeves-compact-at": "head_jeeves_compact_at",
-    "review-model": "review_model",
+    "head-jeeves-model": "head_jeeves_model",
     "notify-command": "notify_command",
     "user-name": "user_name",
     "never-suggest-models": "never_suggest_models",
@@ -167,8 +169,12 @@ def head_jeeves_on(path: Path | None = None) -> bool:
 
 
 
-def review_model(path: Path | None = None) -> str | None:
-    return str(read(path).get("review_model") or "") or None
+HEAD_JEEVES_MODEL = "opus[1m]"
+
+
+def head_jeeves_model(path: Path | None = None) -> str:
+    data = read(path)
+    return str(data.get("head_jeeves_model") or data.get("review_model") or "") or HEAD_JEEVES_MODEL
 
 
 def head_jeeves_account(path: Path | None = None) -> str | None:

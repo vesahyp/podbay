@@ -1042,7 +1042,7 @@ class PodbayApp(App):
         accounts: list[Account] | None = None,
         voice_mode: str = hal.VOICE_OFF,
         head_jeeves: bool = False,
-        review_model: str | None = None,
+        head_jeeves_model: str | None = config.HEAD_JEEVES_MODEL,
         reviews_dir: Path | None = None,
         head_jeeves_account: str | None = None,
         head_jeeves_compact_at: int = config.HEAD_JEEVES_COMPACT_AT,
@@ -1061,7 +1061,7 @@ class PodbayApp(App):
         # podbay starts and feeds. Off unless asked, for the same reason: it
         # starts a Claude session and sends it work that spends tokens.
         self._head_jeeves = head_jeeves
-        self._review_model = review_model
+        self._head_jeeves_model = head_jeeves_model
         self._reviews_dir = reviews_dir
         self._head_jeeves_account_label = head_jeeves_account
         # {"follow_up": <command to send once he is up>, "launched_at": datetime}
@@ -1616,7 +1616,7 @@ class PodbayApp(App):
         # flag, not remoteControlAtStartup in settings.json: that setting
         # bridges every session of the account, and his account is the one
         # every other session runs on too (2026-11-07).
-        args = f"-n {HEAD_JEEVES_NAME} --remote-control {HEAD_JEEVES_NAME}" + (f" --model {shlex.quote(self._review_model)}" if self._review_model else "")
+        args = f"-n {HEAD_JEEVES_NAME} --remote-control {HEAD_JEEVES_NAME}" + (f" --model {shlex.quote(self._head_jeeves_model)}" if self._head_jeeves_model else "")
         command = self._claude_command(account, self._open_default_dir(None), args)
         launched_at = datetime.now()
         ok, _used_pane = self._dispatch_command(self._free_shell_sessions(), command)
@@ -3188,7 +3188,7 @@ def main() -> None:
             notifications_path=notifications.LOG_PATH,
             voice_mode=config.voice_mode(),
             head_jeeves=config.head_jeeves_on(),
-            review_model=config.review_model(),
+            head_jeeves_model=config.head_jeeves_model(),
             head_jeeves_account=config.head_jeeves_account(),
             head_jeeves_compact_at=config.head_jeeves_compact_at(),
             ask_name=not os.environ.get("PODBAY_USER") and not config.user_name(),
