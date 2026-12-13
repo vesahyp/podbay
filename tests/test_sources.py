@@ -1150,6 +1150,30 @@ def test_tail_read_tracks_background_task_starts_and_ends(tmp_path):
     assert tasks["brun"]["ts"] == _expected_local("2026-09-23T09:01:00Z")
 
 
+def test_monitor_event_notice_does_not_end_the_monitor(tmp_path):
+    # clavesa-identity, 2026-12-13: every Monitor event line carries the
+    # monitor's task-id; reading it as a completion made the session look
+    # finished while a shell and a Monitor still ran.
+    def notice(task_id, summary, ts):
+        return {"type": "queue-operation", "operation": "enqueue", "timestamp": ts,
+                "content": f"<task-notification>\n<task-id>{task_id}</task-id>\n<summary>{summary}</summary>\n"
+                           "<event>11:39:22  test: green</event>\n</task-notification>"}
+
+    records = [
+        {"type": "user", "timestamp": "2026-12-13T11:35:06Z", "toolUseResult": {"taskId": "bmon", "timeoutMs": 10800000},
+         "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "x"}]}},
+        {"type": "user", "timestamp": "2026-12-13T11:35:07Z", "toolUseResult": {"stdout": "", "backgroundTaskId": "bsh"},
+         "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "x"}]}},
+        notice("bmon", 'Monitor event: \\"release gates\\"', "2026-12-13T11:39:22Z"),
+        notice("bmon", "Monitor event: gates", "2026-12-13T11:50:44Z"),
+        notice("bsh", 'Background command \\"make\\" completed', "2026-12-13T11:51:00Z"),
+    ]
+    path = tmp_path / "session.jsonl"
+    path.write_text("\n".join(_line(r) for r in records) + "\n")
+    tasks = tail_read_transcript(path, tail_bytes=1024 * 1024)["background_tasks"]
+    assert {k: v["ended"] for k, v in tasks.items()} == {"bmon": False, "bsh": True}
+
+
 def test_headless_claude_runs_are_not_sessions(tmp_path, monkeypatch):
     import json
     from podbay import sources

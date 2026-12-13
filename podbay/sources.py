@@ -33,6 +33,12 @@ _SYSTEM_REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.D
 _TASK_NOTIFICATION_RE = re.compile(r"<task-notification>.*?</task-notification>", re.DOTALL)
 # Matched on the raw JSON line, where a newline is the two characters `\n`.
 _TASK_ID_RE = re.compile(r"<task-notification>(?:\\n|\s)*<task-id>([^<\s\\]+)</task-id>")
+# A Monitor writes one notification per event line, each with the
+# monitor's own task-id and a summary that starts "Monitor event". The
+# monitor still runs after it; only a status notice ends it.
+_MONITOR_EVENT_RE = re.compile(
+    r"<task-notification>(?:(?!</task-notification>).)*?<task-id>([^<\s\\]+)</task-id>"
+    r"(?:(?!</task-notification>).)*?<summary>\s*Monitor event", re.DOTALL)
 _WS_RE = re.compile(r"\s+")
 _REPO_PATH_RE = re.compile(re.escape(str(REPOS_DIR)) + r"/([A-Za-z0-9][A-Za-z0-9._-]*)")
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
@@ -584,8 +590,9 @@ def _end_notified_tasks(line: str, tasks: dict) -> None:
     """A completion notice ends its task wherever it lands: a user record
     when the session was idle, or queue-operation / queued_command records
     when it arrived mid-turn."""
+    events = set(_MONITOR_EVENT_RE.findall(line))
     for task_id in _TASK_ID_RE.findall(line):
-        if task_id in tasks:
+        if task_id in tasks and task_id not in events:
             tasks[task_id]["ended"] = True
 
 
