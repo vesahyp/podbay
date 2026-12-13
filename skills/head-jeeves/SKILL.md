@@ -343,6 +343,9 @@ on the board and each reply you write must be complete in itself:
 
 - One plain sentence, no markdown, no session names (`jeeves-64`), no
   terminal numbers.
+- A deploy with a part not yet proven live says, in the same line or
+  reply, how that part will be proven before customers meet it and what
+  the undo is.
 - A fix or a change is reported as what it does: the behaviour before,
   the behaviour after, and the field or rule that changed. Never only
   "the fixes are tested and wait for your yes" (the user's rule,
