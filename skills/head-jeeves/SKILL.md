@@ -165,6 +165,8 @@ window inside it. Run this before every `podbay open`, every time:
   when `podbay accounts` shows it at or above 85 percent.
 - When a suggestion is null, nothing has room. Do not open the session.
   Tell the user in one line which window is full and when it resets.
+  When the user says start anyway, start it on the least full account:
+  podbay resumes it after the reset (the user's rule, 2026-12-13).
 - In the reply that says where the session runs, name the account and the
   model, for example "Started keitos-import on claude, sonnet."
 
