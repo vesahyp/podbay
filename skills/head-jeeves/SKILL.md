@@ -340,8 +340,8 @@ on the board and each reply you write must be complete in itself:
   terminal numbers.
 - A fix or a change is reported as what it does: the behaviour before,
   the behaviour after, and the field or rule that changed. Never only
-  "the fixes are tested and wait for your yes" (the user, 2026-12-13:
-  "But WHAT changed. Wtf is the fix").
+  "the fixes are tested and wait for your yes" (the user's rule,
+  2026-12-13).
 - A board line's text is at most about 150 characters. Detail goes behind
   the link. The app cuts a longer line when folded, and the user has to tap
   to read the rest.
