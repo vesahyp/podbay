@@ -685,7 +685,9 @@ def read_session_text(tty: str, max_lines: int = 200) -> str | None:
         return None
     if not out:
         return None
-    lines = out.splitlines()
+    # A tall window pads the screen with blank lines, which would otherwise
+    # use up `max_lines` and cut off what is on screen.
+    lines = out.rstrip().splitlines()
     return "\n".join(lines[-max_lines:])
 
 
@@ -711,13 +713,17 @@ _BLOCKING_RE = re.compile(
     r"|press enter to continue|\(y/n\)|\[y/n\]|^\s*[❯>]\s*1\. ",
     re.IGNORECASE | re.MULTILINE,
 )
+# A menu's key hints ("enter to save · esc to cancel"), whatever its verb and
+# wherever its cursor is. Counted only on the last lines: an idle session has
+# its input box and status line below anything the transcript quotes.
+_MENU_FOOTER_RE = re.compile(r"\benter to \w+.*\besc to \w+", re.IGNORECASE)
 
 
 def screen_waits_for_input(text: str | None) -> bool:
     """Whether the end of a screen shows a dialog or question that blocks
     until the user answers (the folder trust dialog above all)."""
     lines = [line for line in (text or "").splitlines() if line.strip()]
-    return bool(_BLOCKING_RE.search("\n".join(lines[-25:])))
+    return bool(_BLOCKING_RE.search("\n".join(lines[-25:]))) or any(_MENU_FOOTER_RE.search(line) for line in lines[-3:])
 
 
 def at_empty_prompt(tty: str) -> bool:

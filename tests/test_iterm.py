@@ -1,3 +1,4 @@
+from podbay import iterm
 from podbay.iterm import busy_from_title, strip_title
 from pathlib import Path
 
@@ -577,3 +578,24 @@ def test_key_items():
     assert key_items(["Down", "enter", "2", "esc"]) == ["\x1b[B", "<enter>", "2", "\x1b"]
     with pytest.raises(ValueError):
         key_items(["f5"])
+
+
+def test_menu_with_another_verb_and_cursor_is_a_dialog():
+    screen = "\n".join([
+        "  Select model",
+        "    1.  Default (recommended)  For complex work",
+        "  ❯ 2.  Haiku ✔                Fastest",
+        "  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel",
+    ]) + "\n" * 20
+    dialog = iterm.dialog_on_screen(screen)
+    assert [(o["n"], o["selected"]) for o in dialog["options"]] == [(1, False), (2, True)]
+
+
+def test_quoted_menu_footer_above_the_input_box_is_not_a_dialog():
+    screen = "\n".join(["it says enter to save · esc to cancel", "───", "❯ ", "───", "  ctx:6%"])
+    assert iterm.dialog_on_screen(screen) is None
+
+
+def test_read_session_text_drops_the_trailing_blank_lines(monkeypatch):
+    monkeypatch.setattr(iterm, "_run_applescript", lambda script, timeout: "a\nb\n" + " \n" * 40)
+    assert iterm.read_session_text("/dev/ttys999", max_lines=1) == "b"
