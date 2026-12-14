@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import voice
+from .accounts import REMOVED_LABELS
 
 log = logging.getLogger(__name__)
 
@@ -126,9 +127,13 @@ def step(
 
 
 def newest_expired(sessions) -> dict[str, datetime]:
-    """account -> the newest "Login expired" answer among its sessions."""
+    """account -> the newest "Login expired" answer among its sessions. A
+    session on a removed label (accounts.REMOVED_LABELS) is left out: a push
+    that says "Run /login in a session on personal" would revive it."""
     found: dict[str, datetime] = {}
     for s in sessions:
+        if getattr(s, "account", None) in REMOVED_LABELS:
+            continue
         at = getattr(s, "login_expired_at", None)
         if at is not None and (s.account not in found or at > found[s.account]):
             found[s.account] = at

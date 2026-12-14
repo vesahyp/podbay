@@ -77,12 +77,17 @@ check:
 # The status line is the source of podbay's context and quota columns, so
 # every Claude Code config dir (~/.claude and ~/.claude-<label>) points at
 # the one script. An existing statusLine setting is replaced; see README.
+# The dirs come from accounts.discover() in the installed copy, so a removed
+# label (accounts.REMOVED_LABELS, ~/.claude-personal) gets nothing written,
+# and only a settings.json that exists is changed: no directory is created.
 install:
 	@scripts/release
 	@mkdir -p "$$HOME/.local/bin"
 	@ln -sfn "$(RELEASE)/bin/podbay" "$$HOME/.local/bin/podbay" && echo "→ ~/.local/bin/podbay"
-	@for d in "$$HOME/.claude" "$$HOME"/.claude-*; do \
-	  [ -f "$$d/settings.json" ] || continue; \
+	@dirs=$$(uv run --project "$(RELEASE)" python -c 'from podbay.accounts import discover; print("\n".join(str(a.config_dir) for a in discover()))') \
+	  || { echo "✗ cannot list the Claude config dirs; statusLine not written" >&2; exit 1; }; \
+	echo "$$dirs" | while IFS= read -r d; do \
+	  [ -n "$$d" ] && [ -f "$$d/settings.json" ] || continue; \
 	  jq '.statusLine = {"type":"command","command":"sh $(RELEASE)/statusline.sh"}' \
 	    "$$d/settings.json" > "$$d/settings.json.tmp" && mv "$$d/settings.json.tmp" "$$d/settings.json" \
 	    && echo "→ $$d/settings.json statusLine"; \

@@ -117,17 +117,21 @@ def unlisted_terminals(sessions: list[Session], empty_windows: list) -> list[dic
     return [{"terminal": str(w.number) if w.number else None, "kind": "empty window", "tty": None} for w in empty_windows]
 
 
-def free_terminals(sessions: list[Session]) -> list[dict]:
+def free_terminals(sessions: list[Session], busy: set[str] | None = None) -> list[dict]:
     """Plain shells a `podbay open` started, whose claude has quit. They are
-    free: the next `podbay open` types into one, so they are not a problem."""
+    free: the next `podbay open` types into one, so they are not a problem.
+    A tty in `busy` (sources.busy_ttys: a program other than the shell in
+    the foreground) is never free, whatever runs there: a claude on a
+    config dir podbay reads no registry from counts as busy too."""
     started = {e.get("tty") for e in opened_mod.read() if e.get("tty")}
-    return [{"terminal": s.terminal, "tty": s.tty} for s in sessions if s.is_shell and s.tty in started]
+    return [{"terminal": s.terminal, "tty": s.tty} for s in sessions if s.is_shell and s.tty in started and s.tty not in (busy or set())]
 
 
 def inventory_payload(
     sessions: list[Session], exclude: set[str], empty_windows: list | None = None, logged_out: set[str] | None = None,
     login_ends: dict[str, float] | None = None,
     screen_of: Callable[[Session], str | None] | None = None,
+    busy: set[str] | None = None,
 ) -> dict:
     """The deterministic inventory: registry+transcript join already done by
     gather_sessions(), filtered to real Claude sessions (shell panes carry no
@@ -167,7 +171,7 @@ def inventory_payload(
         # after it, its sessions answer "Login expired" until /login.
         "login_ends": {a: datetime.fromtimestamp(t, timezone.utc).isoformat() for a, t in sorted((login_ends or {}).items())},
         "unlisted_terminals": unlisted_terminals(sessions, empty_windows or []),
-        "free_terminals": free_terminals(sessions),
+        "free_terminals": free_terminals(sessions, busy),
     }
 
 
@@ -243,6 +247,7 @@ def build_payload(
     logged_out: Callable[[], set[str]] | None = None,
     login_ends: Callable[[], dict[str, float]] | None = None,
     screen_of: Callable[[Session], str | None] | None = None,
+    busy: Callable[[], set[str]] | None = None,
 ) -> dict:
     """The inventory, live when the scan finishes within `budget` seconds
     (and then saved as the snapshot), otherwise the last saved one with
@@ -255,7 +260,7 @@ def build_payload(
     done, sessions, error = _within(gather, budget)
     if done:
         full = inventory_payload(sessions, set(), empty_windows() if empty_windows else None, logged_out() if logged_out else None,
-                                 login_ends() if login_ends else None, screen_of)
+                                 login_ends() if login_ends else None, screen_of, busy() if busy else None)
         save_snapshot(full, path)
         payload = apply_exclude(full, exclude)
         payload["stale"] = False

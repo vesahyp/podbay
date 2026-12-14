@@ -2499,7 +2499,8 @@ def gather_snapshot(now: datetime | None = None) -> dict:
     lister = iterm_mod.ItermLister()
     sessions = sources.gather_sessions(StateStore(), lister, status_snapshots=snapshots)
     accounts = discover()
-    payload = inventory_payload(sessions, set(), lister.empty_windows(), logged_out_labels(accounts), login_deadlines(accounts))
+    payload = inventory_payload(sessions, set(), lister.empty_windows(), logged_out_labels(accounts), login_deadlines(accounts),
+                                busy=sources.busy_ttys())
     payload["mac"] = machine_mod.mac_name()
     headlines, _problem = board.load_headlines()
     health = machine_mod.snapshot()
@@ -2942,6 +2943,7 @@ def cmd_inventory(as_table: bool, as_status: bool, exclude: list[str]) -> None:
         logged_out=lambda: logged_out_labels(discover()),
         login_ends=lambda: login_deadlines(discover()),
         screen_of=_session_screen_text,
+        busy=sources.busy_ttys,
     )
     if payload.get("stale"):
         print(payload.get("stale_note", ""), file=sys.stderr)

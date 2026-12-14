@@ -232,3 +232,19 @@ def test_render_table_status_is_the_derived_state_not_the_registry_status():
     row = render_table(payload).splitlines()[1]
     assert state in row
     assert " shell " not in row
+
+
+def test_a_busy_terminal_is_never_free_whatever_runs_in_it():
+    """A claude on a config dir podbay reads no registry from shows up as a
+    shell row. Its tty has a foreground program, so it is not free."""
+    from dataclasses import replace
+
+    from podbay import opened as opened_mod
+
+    shells = [replace(_session(f"tty:{t}", is_shell=True), tty=t) for t in ("/dev/ttys002", "/dev/ttys003")]
+    for s in shells:
+        opened_mod.record(s.tty, "x", None, NOW)
+
+    payload = inventory_payload(shells, set(), busy={"/dev/ttys002"})
+
+    assert [t["tty"] for t in payload["free_terminals"]] == ["/dev/ttys003"]

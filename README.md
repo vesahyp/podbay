@@ -53,7 +53,9 @@ make install
    execs `uv run --project <checkout>/.release podbay`, so uv creates the
    venv on first run.
 3. Sets `statusLine` in `~/.claude/settings.json` and every
-   `~/.claude-*/settings.json` to `sh <checkout>/.release/statusline.sh`. The status
+   `~/.claude-*/settings.json` that exists to `sh <checkout>/.release/statusline.sh`,
+   for the accounts podbay lists: a removed label such as `personal` gets
+   nothing, and no directory is created. The status
    line is the only place Claude Code exposes the context window and
    rate-limit figures, so this script renders a status line (directory, git
    branch, context, 5h and 7d usage) and first saves the status JSON as a

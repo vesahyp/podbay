@@ -115,7 +115,7 @@ def test_an_old_login_expired_answer_is_not_news():
 def test_check_records_only_what_went_out(tmp_path):
     path = tmp_path / "logins.json"
     dead = _session("vinkki-1")
-    dead.account, dead.login_expired_at = "personal", datetime.now()
+    dead.account, dead.login_expired_at = "urbangreen", datetime.now()
     pushed = []
     assert logins.check({}, [dead], datetime.now(), lambda t: (False, "exited 1"), path) == []
     assert not path.exists()
@@ -148,7 +148,7 @@ def test_inventory_and_accounts_show_the_time_left(tmp_path):
     now = datetime.now().timestamp()
     ends = {"personal": now + 3 * 86400 + 5 * HOUR + 60}
     dead = _session("vinkki-1")
-    dead.account, dead.login_expired_at = "personal", datetime.now()
+    dead.account, dead.login_expired_at = "urbangreen", datetime.now()
     payload = inventory_payload([dead], set(), login_ends=ends)
     assert payload["login_ends"]["personal"].endswith("+00:00")
     assert payload["login_expired"] == ["vinkki-1"]
@@ -219,3 +219,14 @@ def test_check_passes_logged_out_through(tmp_path):
     logins.check({"x": NOON.timestamp() + 5 * 86400}, [], NOON, send, path)
     logins.check({}, [], NOON + timedelta(hours=1), send, path, logged_out={"x"})
     assert len(sent) == 1 and "has ended" in sent[0]
+
+
+def test_a_login_expired_answer_on_a_removed_label_pushes_nothing():
+    """"Run /login in a session on personal" would revive a removed label."""
+    from dataclasses import replace
+
+    at = datetime.now()
+    removed = replace(_session("hj"), account="personal", login_expired_at=at)
+    kept = replace(_session("w"), account="urbangreen", login_expired_at=at)
+
+    assert logins.newest_expired([removed, kept]) == {"urbangreen": at}
