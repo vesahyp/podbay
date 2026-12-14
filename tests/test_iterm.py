@@ -1,3 +1,5 @@
+import shlex
+
 from podbay import iterm
 from podbay.iterm import busy_from_title, strip_title
 from pathlib import Path
@@ -166,7 +168,8 @@ def test_open_window_passes_command_and_profile_as_argv(monkeypatch):
 
     monkeypatch.setattr(iterm.subprocess, "run", fake_run)
     iterm.open_window(command="echo 'hi \" there'", profile="Podbay")
-    assert calls[0][-2:] == ["Podbay", iterm.session_command("echo 'hi \" there'")]
+    assert calls[0][-2] == "Podbay"
+    assert shlex.split(calls[0][-1])[-1].endswith("{ echo 'hi \" there'; }; exec /bin/zsh -l")
     script = "\n".join(cmd for flag, cmd in zip(calls[0], calls[0][1:]) if flag == "-e")
     assert "create window with profile targetProfile" in script
     # never passed through create window's own `command` param -- that

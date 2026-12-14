@@ -2,6 +2,7 @@
 at an empty prompt, every session starts in the home base, and the command
 waits for claude to come up."""
 
+import shlex
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -188,10 +189,19 @@ def test_the_launch_command_is_the_session_command_not_keystrokes(monkeypatch):
     iterm.open_window_with_tty("cd /x && claude -n it")
     script = "\n".join(seen["cmd"])
     assert "write text" not in script and "activate" not in script
-    assert seen["cmd"][-1] == (
-        "/usr/bin/env DISABLE_UPDATE_PROMPT=true DISABLE_AUTO_UPDATE=true "
-        "/bin/zsh -lic 'cd /x && claude -n it; exec /bin/zsh -l'"
-    )
+    assert seen["cmd"][-1].startswith("/usr/bin/env DISABLE_UPDATE_PROMPT=true DISABLE_AUTO_UPDATE=true /bin/zsh -lic ")
+    assert seen["cmd"][-1].endswith("&& { cd /x && claude -n it; }; exec /bin/zsh -l'")
+
+
+def test_a_restored_tab_does_not_run_its_launch_command_again(tmp_path):
+    # iTerm2 reruns a session's command when it restores windows after a
+    # restart (2026-12-14 06:24: every tab started its first prompt again).
+    marker = tmp_path / "ran"
+    command = iterm.session_command(f"echo x >> {marker}", launch_dir=tmp_path / "launch")
+    inner = shlex.split(command)[-1].replace("; exec /bin/zsh -l", "")
+    for _ in range(2):
+        subprocess.Popen(["/bin/zsh", "-c", inner]).wait()
+    assert marker.read_text() == "x\n"
 
 
 def test_a_window_that_failed_to_launch_is_closed(tmp_path, monkeypatch, capsys):

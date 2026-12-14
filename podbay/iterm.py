@@ -598,12 +598,27 @@ OPEN_WINDOW_SCRIPT_LINES = [
 NO_STARTUP_PROMPTS = ("DISABLE_UPDATE_PROMPT=true", "DISABLE_AUTO_UPDATE=true")
 
 
-def session_command(command: str) -> str:
+# One file per launch, removed by the launch itself. iTerm2 keeps a
+# session's command and runs it again when it restores its windows after a
+# restart; on 2026-12-14 06:24 that started every open tab's task from its
+# first prompt, finished work included. The command runs only while its
+# file exists, so a restored tab gets a plain shell.
+LAUNCH_DIR = Path.home() / ".local" / "state" / "podbay" / "launch"
+
+
+def session_command(command: str, launch_dir: Path | None = None) -> str:
     """`command` as a session command: run by a login shell, which then
     stays as the window's shell so the window outlives the command. The
-    shell starts with oh-my-zsh's update prompt switched off."""
+    shell starts with oh-my-zsh's update prompt switched off. The command
+    runs once: a second run of the same session command (an iTerm2
+    restore) only opens the shell."""
     env = " ".join(NO_STARTUP_PROMPTS)
-    return f"/usr/bin/env {env} /bin/zsh -lic {shlex.quote(command + '; exec /bin/zsh -l')}"
+    folder = launch_dir or LAUNCH_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    fd, token = tempfile.mkstemp(prefix="launch-", dir=folder)
+    os.close(fd)
+    once = f"rm {shlex.quote(token)} 2>/dev/null && {{ {command}; }}"
+    return f"/usr/bin/env {env} /bin/zsh -lic {shlex.quote(once + '; exec /bin/zsh -l')}"
 
 
 def open_window_checked(command: str | None = None, profile: str | None = None) -> tuple[str, str]:
