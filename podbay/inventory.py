@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import machine, opened as opened_mod, paused as paused_mod, selfupdate, voice
+from .accounts import REMOVED_LABELS
 from .iterm import dialog_on_screen
 from .model import HOME_BASE, Session, is_head_jeeves, repo_groups
 from .sources import REPOS_DIR
@@ -70,6 +71,9 @@ def _session_dict(s: Session, now: datetime, paused: dict[str, dict] | None = No
         # Head Jeeves closes when they are done.
         "opened_by": s.opened_by,
         "account": s.account,
+        # The account label was removed (accounts.REMOVED_LABELS) while this
+        # claude still runs on it: listed all the same, marked as removed.
+        "account_removed": s.account in REMOVED_LABELS,
         # Its account's login has expired or was logged out, or the session
         # has answered "Login expired · Please run /login" itself: it is
         # dead until someone runs /login in it (accounts.logged_in).
@@ -330,7 +334,7 @@ def render_table(payload: dict) -> str:
         repos = [r + ("*" if r in s["repos_edited"] else "") for r in s["repos_touched"]]
         rows.append([
             f"#{s['tab']}" if s.get("tab") else "-",
-            (s.get("title") or "-")[:40], s["name"] or s["short_id"], s.get("account") or "-", ",".join(repos) or "-", (s.get("state") or s["registry_status"]) + (" paused" if s.get("paused") else "") + (" login-expired" if s.get("login_expired") else ""),
+            (s.get("title") or "-")[:40], s["name"] or s["short_id"], (s.get("account") or "-") + (" (removed)" if s.get("account_removed") else ""), ",".join(repos) or "-", (s.get("state") or s["registry_status"]) + (" paused" if s.get("paused") else "") + (" login-expired" if s.get("login_expired") else ""),
             f"{s['idle_minutes']}m" if s["idle_minutes"] is not None else "-",
             f"{s['context_pct']:.0f}" if isinstance(s["context_pct"], (int, float)) else "-",
             (s["waiting_on"]["kind"] if s["waiting_on"] else "-") + (" dialog" if s.get("dialog") else ""),

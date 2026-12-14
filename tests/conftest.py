@@ -84,6 +84,8 @@ def _single_default_account(monkeypatch):
     one = [Account(label="claude", config_dir=Path.home() / ".claude")]
     for module in (app_mod, sources_mod):
         monkeypatch.setattr(module, "discover", lambda home=None, _one=one: list(_one))
+    # Nor does a removed label's leftover dir on this machine leak in.
+    monkeypatch.setattr(sources_mod, "removed_accounts", lambda home=None: [])
 
 
 @pytest.fixture(autouse=True)

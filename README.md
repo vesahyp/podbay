@@ -188,7 +188,7 @@ alias claude-urbangreen='CLAUDE_CONFIG_DIR="$HOME/.claude-urbangreen" command cl
 
 podbay discovers every `~/.claude` and `~/.claude-<label>` directory that
 Claude has used (`podbay/accounts.py`) and labels sessions with the suffix:
-`claude` for the default, `urbangreen` for the one above. The label `personal` is not an account: podbay skips it and refuses it.
+`claude` for the default, `urbangreen` for the one above. The label `personal` is not an account: podbay never offers or runs anything as it and refuses it. A claude still running on ~/.claude-personal is listed all the same, its account shown as "personal (removed)", and its terminal is never free.
 
 - the **Acct** column and the detail pane name the account
 - the header shows one quota group per account, labelled

@@ -16,7 +16,7 @@ from typing import Callable
 from . import iterm as iterm_mod
 from . import machine
 from . import opened as opened_mod
-from .accounts import DEFAULT_LABEL, Account, discover
+from .accounts import DEFAULT_LABEL, Account, discover, removed_accounts
 from .model import BACKGROUND_TASK_MAX_AGE, Session
 from .state import SessionState, StateStore
 
@@ -1174,7 +1174,12 @@ def gather_sessions(
     if sessions_dir is not None or projects_dir is not None:
         registries = [(DEFAULT_LABEL, sessions_dir or SESSIONS_DIR, projects_dir or PROJECTS_DIR)]
     else:
-        registries = [(a.label, a.sessions_dir, a.projects_dir) for a in (accounts or discover())]
+        listed = list(accounts or discover())
+        # A removed label is no account, but a claude still running on it is
+        # a live session: read its registry too (accounts.removed_accounts).
+        known = {a.config_dir for a in listed}
+        listed += [a for a in removed_accounts() if a.config_dir not in known]
+        registries = [(a.label, a.sessions_dir, a.projects_dir) for a in listed]
 
     sessions: list[Session] = []
     entries = [(label, entry, projects) for label, registry, projects in registries for entry in read_registry(registry)]

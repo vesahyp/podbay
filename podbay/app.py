@@ -511,7 +511,7 @@ def build_rows(sessions: list[Session], now: datetime) -> list[dict]:
                 "age": _cell(humanize_age(s.age_seconds(now)), row_style),
                 "ctx": _ctx_cell(s.context_pct),
                 "model": _cell(_model_label(s.model), row_style),
-                "account": _cell("" if s.is_shell else s.account, row_style),
+                "account": _cell("" if s.is_shell else s.account + (" (removed)" if s.account in REMOVED_LABELS else ""), row_style),
                 "remote": _cell(REMOTE_GLYPH, REMOTE_STYLE) if s.remote_session_id else "",
                 "mood": _cell(HOT_GLYPH, HOT_STYLE) if not head and mood.is_hot(s.recent_prompts) else "",
                 "dir": _cell(_dir_label(s.cwd), row_style),

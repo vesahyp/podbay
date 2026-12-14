@@ -49,6 +49,10 @@ class Account:
         return self.config_dir / "projects"
 
     @property
+    def removed(self) -> bool:
+        return self.label in REMOVED_LABELS
+
+    @property
     def is_default(self) -> bool:
         return self.config_dir.name == DEFAULT_DIRNAME
 
@@ -97,24 +101,34 @@ def label_for(config_dir: Path) -> str:
     return name[len(prefix):] if name.startswith(prefix) else name
 
 
-def discover(home: Path | None = None) -> list[Account]:
+def discover(home: Path | None = None, include_removed: bool = False) -> list[Account]:
     """Every config directory under `home` that Claude Code has used: the
     default first, then ~/.claude-<label> in name order. A directory
     counts once it has a sessions or projects folder, so a stray
-    ~/.claude-something that is not a Claude Code home is skipped."""
+    ~/.claude-something that is not a Claude Code home is skipped.
+    A removed label is left out unless `include_removed`."""
     home = home or Path.home()
     found: list[Account] = []
     candidates = [home / DEFAULT_DIRNAME] + sorted(
         p for p in home.glob(DEFAULT_DIRNAME + "-*") if p.is_dir() and p.name != DEFAULT_DIRNAME
     )
     for path in candidates:
-        if label_for(path) in REMOVED_LABELS:
+        if label_for(path) in REMOVED_LABELS and not include_removed:
             continue
         if (path / "sessions").is_dir() or (path / "projects").is_dir():
             found.append(Account(label=label_for(path), config_dir=path))
     if not found:
         found.append(Account(label=DEFAULT_LABEL, config_dir=home / DEFAULT_DIRNAME))
     return found
+
+
+def removed_accounts(home: Path | None = None) -> list[Account]:
+    """The config dirs of removed labels that still exist on disk. Podbay
+    never starts anything as one, but a claude already running on one is a
+    live session all the same: its registry is read so the session is
+    listed and its terminal is never taken for a free one (2026-12-14, Head
+    Jeeves ran on personal in #2 and inventory offered #2 as free)."""
+    return [a for a in discover(home, include_removed=True) if a.label in REMOVED_LABELS]
 
 
 def removed_message(label: str) -> str:

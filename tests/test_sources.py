@@ -1260,3 +1260,37 @@ def test_tail_read_notes_notified_agents(tmp_path):
     launched = datetime.now() - timedelta(minutes=5)
     path.write_text("\n".join(_line(r) for r in _launch_records("a7fa564ac2aac1a82", launched, notified=True)) + "\n")
     assert tail_read_transcript(path)["notified_agents"] == {"a7fa564ac2aac1a82"}
+
+
+def test_a_live_session_on_a_removed_label_is_listed_and_its_terminal_is_not_free(monkeypatch, tmp_path):
+    """2026-12-14 06:50: Head Jeeves ran on the removed personal dir in #2.
+    Inventory left it out and offered #2 as free, so `podbay open` could
+    type a new session into it. A live claude always counts as a session."""
+    from datetime import datetime
+
+    from podbay import accounts as accounts_mod, inventory, opened as opened_mod, sources as sources_mod
+
+    home = tmp_path / "home"
+    (home / ".claude" / "sessions").mkdir(parents=True)
+    pid = os.getpid()  # a pid _pid_alive will consider live
+    _write_registry_entry(home / ".claude-personal" / "sessions", "hj-personal", pid)
+    monkeypatch.setattr(sources_mod, "removed_accounts", lambda home=None, _h=home: accounts_mod.removed_accounts(_h))
+    tty = "/dev/ttys002"
+    opened_mod.record(tty, "head-jeeves", None, datetime.now())  # podbay open started this terminal
+    tab = TabInfo(tty=tty, tab_id="t2", title="head-jeeves")
+
+    sessions = gather_sessions(
+        StateStore(tmp_path / "state.json"),
+        _FakeLister({tty: tab}, tabs_by_pid={pid: tab}),
+        status_snapshots={},
+        pid_by_tty=lambda: {tty: pid},
+        cwd_by_pids=lambda pids: {},
+        accounts=accounts_mod.discover(home),
+    )
+    payload = inventory.inventory_payload(sessions, exclude=set())
+
+    assert [(s["session_id"], s["account"], s["account_removed"]) for s in payload["sessions"]] == [("hj-personal", "personal", True)]
+    assert payload["free_terminals"] == []
+    assert "personal (removed)" in inventory.render_table(payload)
+    # Still no account: podbay never offers or runs anything as it.
+    assert [a.label for a in accounts_mod.discover(home)] == ["claude"]
