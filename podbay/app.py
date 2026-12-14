@@ -46,7 +46,7 @@ from . import mood
 from . import reviewer
 from . import iterm as iterm_mod
 from . import machine as machine_mod
-from .accounts import Account, by_label, credential_logged_out, discover, logged_in, logged_out_labels, login_deadline, login_deadlines, login_stamp, read_credential
+from .accounts import REMOVED_LABELS, Account, by_label, removed_message, credential_logged_out, discover, logged_in, logged_out_labels, login_deadline, login_deadlines, login_stamp, read_credential
 from . import autoresume
 from . import logins as logins_mod
 from . import logs
@@ -2411,6 +2411,9 @@ def cmd_open(
         print(voice.open_refused_memory(starved.get("mem_free_mb")), file=sys.stderr)
         sys.exit(1)
     accounts = discover()
+    if account_label in REMOVED_LABELS:
+        print(removed_message(account_label), file=sys.stderr)
+        sys.exit(1)
     account = by_label(accounts, account_label)
     if account is None:
         print(f"no account {account_label!r}; known: {', '.join(a.label for a in accounts)}", file=sys.stderr)
@@ -2907,6 +2910,9 @@ def cmd_config(key: str | None, value: str | None) -> None:
         return
     if key == "user-name":
         value = voice.clean_name(value)
+    if key == "head-jeeves-account" and value in REMOVED_LABELS:
+        print(removed_message(value), file=sys.stderr)
+        sys.exit(1)
     data = config.set_value(key, value)
     print(f"{key} = {data.get(config.KEYS[key], '')}  ({config.CONFIG_PATH}; restart podbay to apply)")
 

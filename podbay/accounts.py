@@ -1,11 +1,12 @@
 """The Claude Code accounts on this machine, one per config directory.
 
 Claude Code keeps everything per CLAUDE_CONFIG_DIR: the session registry,
-the transcripts, the login. The default is ~/.claude; the `claude-personal`
-alias points CLAUDE_CONFIG_DIR at ~/.claude-personal. Podbay reads every
+the transcripts, the login. The default is ~/.claude; another account is
+~/.claude-<label>, for example ~/.claude-urbangreen. Podbay reads every
 such directory, so one console shows the sessions of both subscriptions
 and tells them apart by the label, which is the suffix of the directory
-name ("claude" for the default one, "personal" for ~/.claude-personal).
+name ("claude" for the default one, "urbangreen" for ~/.claude-urbangreen).
+"personal" is not an account (see REMOVED_LABELS).
 """
 
 from __future__ import annotations
@@ -26,6 +27,11 @@ KEYCHAIN_SERVICE = "Claude Code-credentials"
 # such item (`security` exit 44): the account has never logged in on this
 # Mac, which is a known state, unlike a keychain podbay cannot read.
 NO_ITEM = ""
+# Labels that are not Claude accounts any more. Vesa's rule, 2026-12-14:
+# "personal should not be used. it should be removed." ~/.claude-personal
+# may still exist on disk until it is merged into ~/.claude; podbay never
+# lists it, suggests it or runs anything as it.
+REMOVED_LABELS = frozenset({"personal"})
 _SECURITY_NOT_FOUND = 44
 
 
@@ -54,8 +60,8 @@ class Account:
     def run_env(self) -> dict[str, str]:
         """The whole environment for a `claude` child process run as this
         account. The caller's own CLAUDE_CONFIG_DIR is removed first: a
-        podbay started from a personal session inherits it, and without
-        the removal the default account ran as the personal one and its
+        podbay started from another account's session inherits it, and without
+        the removal the default account ran as that other one and its
         usage looked fresh after its login had expired (2026-10-24)."""
         base = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
         return {**base, **self.env()}
@@ -102,11 +108,17 @@ def discover(home: Path | None = None) -> list[Account]:
         p for p in home.glob(DEFAULT_DIRNAME + "-*") if p.is_dir() and p.name != DEFAULT_DIRNAME
     )
     for path in candidates:
+        if label_for(path) in REMOVED_LABELS:
+            continue
         if (path / "sessions").is_dir() or (path / "projects").is_dir():
             found.append(Account(label=label_for(path), config_dir=path))
     if not found:
         found.append(Account(label=DEFAULT_LABEL, config_dir=home / DEFAULT_DIRNAME))
     return found
+
+
+def removed_message(label: str) -> str:
+    return f"{label!r} is not a Claude account any more: use claude or claude-urbangreen (podbay accounts lists them)"
 
 
 def by_label(accounts: list[Account], label: str | None) -> Account | None:

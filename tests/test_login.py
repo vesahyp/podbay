@@ -19,10 +19,10 @@ LOGGED_IN = {"claudeAiOauth": {"accessToken": "a" * 108, "refreshToken": "r" * 1
 
 def _accounts(tmp_path):
     default = tmp_path / ".claude"
-    personal = tmp_path / ".claude-personal"
+    urbangreen = tmp_path / ".claude-urbangreen"
     default.mkdir()
-    personal.mkdir()
-    return Account("claude", default), Account("personal", personal)
+    urbangreen.mkdir()
+    return Account("claude", default), Account("urbangreen", urbangreen)
 
 
 def test_credential_states():
@@ -38,32 +38,32 @@ def test_credential_states():
 
 
 def test_keychain_service_is_hashed_for_every_account_but_the_default(tmp_path):
-    default, personal = _accounts(tmp_path)
+    default, urbangreen = _accounts(tmp_path)
     assert default.keychain_service == "Claude Code-credentials"
-    assert personal.keychain_service.startswith("Claude Code-credentials-")
-    assert len(personal.keychain_service) == len("Claude Code-credentials-") + 8
+    assert urbangreen.keychain_service.startswith("Claude Code-credentials-")
+    assert len(urbangreen.keychain_service) == len("Claude Code-credentials-") + 8
 
 
 def test_logged_in_reads_the_keychain_then_the_credentials_file(tmp_path):
-    default, personal = _accounts(tmp_path)
+    default, urbangreen = _accounts(tmp_path)
     items = {default.keychain_service: json.dumps(LOGGED_OUT)}
     read = items.get
     assert accounts.logged_in(default, read) is False
     # No keychain item and no file: unknown, so never called logged out.
-    assert accounts.logged_in(personal, read) is None
-    (personal.config_dir / ".credentials.json").write_text(json.dumps(LOGGED_IN))
-    assert accounts.logged_in(personal, read) is True
-    assert accounts.logged_out_labels([default, personal], read) == {"claude"}
+    assert accounts.logged_in(urbangreen, read) is None
+    (urbangreen.config_dir / ".credentials.json").write_text(json.dumps(LOGGED_IN))
+    assert accounts.logged_in(urbangreen, read) is True
+    assert accounts.logged_out_labels([default, urbangreen], read) == {"claude"}
 
 
 def test_the_default_account_never_inherits_the_callers_config_dir(tmp_path, monkeypatch):
-    """The root cause: podbay run from a personal session has
+    """The root cause: podbay run from a urbangreen session has
     CLAUDE_CONFIG_DIR set, and /usage for the default account read the
-    personal account's figures, so they always looked fresh."""
-    default, personal = _accounts(tmp_path)
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(personal.config_dir))
+    urbangreen account's figures, so they always looked fresh."""
+    default, urbangreen = _accounts(tmp_path)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(urbangreen.config_dir))
     assert "CLAUDE_CONFIG_DIR" not in default.run_env()
-    assert personal.run_env()["CLAUDE_CONFIG_DIR"] == str(personal.config_dir)
+    assert urbangreen.run_env()["CLAUDE_CONFIG_DIR"] == str(urbangreen.config_dir)
 
     seen = {}
 
@@ -79,18 +79,18 @@ def test_the_default_account_never_inherits_the_callers_config_dir(tmp_path, mon
 def test_a_logged_out_account_is_never_suggested(tmp_path):
     """The 2026-10-24 figures: the default account's 5-hour window had reset
     four days earlier, so it read as empty and won on its 5x plan."""
-    default, personal = _accounts(tmp_path)
+    default, urbangreen = _accounts(tmp_path)
     quota.state_file(default).write_text(json.dumps({"oauthAccount": {"organizationRateLimitTier": "default_claude_max_5x"}}))
     stale = {"five_pct": 90.0, "five_resets_at": NOW - 4 * 86400, "week_pct": 25.0, "week_resets_at": LATER}
     entries = [
         quota.account_entry(default, stale, None, NOW, logged_in=False),
-        quota.account_entry(personal, {"five_pct": 21.0, "five_resets_at": LATER, "week_pct": 20.0, "week_resets_at": LATER}, None, NOW, logged_in=True),
+        quota.account_entry(urbangreen, {"five_pct": 21.0, "five_resets_at": LATER, "week_pct": 20.0, "week_resets_at": LATER}, None, NOW, logged_in=True),
     ]
     data = quota.payload(entries)
     assert data["accounts"][0]["logged_out"] and not data["accounts"][1]["logged_out"]
-    assert {o["account"] for o in data["options"]} == {"personal"}
-    assert data["suggested"]["heavy"]["account"] == "personal"
-    assert data["suggested"]["routine"]["account"] == "personal"
+    assert {o["account"] for o in data["options"]} == {"urbangreen"}
+    assert data["suggested"]["heavy"]["account"] == "urbangreen"
+    assert data["suggested"]["routine"]["account"] == "urbangreen"
     assert quota.best_model(entries, "claude") is None
     assert "claude: logged out" in quota.render(data)
     # Unknown login state is read as logged in.
@@ -99,7 +99,7 @@ def test_a_logged_out_account_is_never_suggested(tmp_path):
 
 def test_inventory_marks_sessions_on_a_logged_out_account():
     dead, alive = _session("raide-rt2"), _session("vinkki-1")
-    dead.account, alive.account = "claude", "personal"
+    dead.account, alive.account = "claude", "urbangreen"
     payload = inventory_payload([dead, alive], set(), logged_out={"claude"})
     by_name = {s["name"]: s for s in payload["sessions"]}
     assert by_name["raide-rt2"]["login_expired"] and not by_name["vinkki-1"]["login_expired"]
@@ -169,7 +169,7 @@ def test_an_account_that_never_logged_in_here_counts_as_logged_out(tmp_path, mon
     # suggested. A keychain that cannot be read stays unknown.
     default, other = _accounts(tmp_path)
     assert accounts.logged_in(other, lambda _s: accounts.NO_ITEM) is False
-    assert accounts.logged_out_labels([default, other], lambda _s: accounts.NO_ITEM) == {"claude", "personal"}
+    assert accounts.logged_out_labels([default, other], lambda _s: accounts.NO_ITEM) == {"claude", "urbangreen"}
     (other.config_dir / ".credentials.json").write_text(json.dumps(LOGGED_IN))
     assert accounts.logged_in(other, lambda _s: accounts.NO_ITEM) is True
 
@@ -191,5 +191,5 @@ def test_podbay_open_refuses_a_logged_out_account(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr(app_mod, "logged_in", lambda a: a.label == "claude")
     monkeypatch.setattr(app_mod.sources, "gather_sessions", lambda *_a, **_k: pytest.fail("must not look for a terminal"))
     with pytest.raises(SystemExit):
-        app_mod.cmd_open(str(tmp_path), "personal", None, "")
-    assert "personal is not logged in" in capsys.readouterr().err
+        app_mod.cmd_open(str(tmp_path), "urbangreen", None, "")
+    assert "urbangreen is not logged in" in capsys.readouterr().err

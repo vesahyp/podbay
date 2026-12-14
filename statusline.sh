@@ -1,9 +1,9 @@
 #!/bin/sh
 # Claude Code status line, shared by every account on this machine:
-#   [personal] basename  git:(branch) ~changes +ahead -behind  ctx:XX%  5h:XX% (Nh Nm)  7d:XX% (Nd Nh)
+#   [urbangreen] basename  git:(branch) ~changes +ahead -behind  ctx:XX%  5h:XX% (Nh Nm)  7d:XX% (Nd Nh)
 #
 # The account prefix is derived from CLAUDE_CONFIG_DIR, which the
-# claude-personal alias sets and the default account leaves unset, so one
+# claude-urbangreen alias sets and the default account leaves unset, so one
 # script serves both. settings.json in each config dir points here:
 #   "statusLine": {"type": "command", "command": "sh <podbay checkout>/statusline.sh"}
 #

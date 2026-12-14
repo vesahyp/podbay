@@ -72,11 +72,11 @@ def test_question_stall_and_due_have_their_own_lines():
 def test_hot_quota_warns_once_per_window_and_again_after_a_reset():
     memory = hal.Memory()
     hal.remarks(memory, [_session("a", last_turn="in_progress")], {"claude": {"five_pct": 10}}, NOW)
-    hot = {"claude": {"five_pct": 90}, "personal": {"five_pct": 20}}
+    hot = {"claude": {"five_pct": 90}, "urbangreen": {"five_pct": 20}}
     lines = hal.remarks(memory, [_session("a", last_turn="in_progress")], hot, NOW)
     assert lines == ["The claude account's five-hour window is at 90 percent, Frank. I would not take on anything heavy."] or "90 percent" in lines[0]
     assert hal.remarks(memory, [_session("a", last_turn="in_progress")], hot, NOW) == []
-    hal.remarks(memory, [_session("a", last_turn="in_progress")], {"claude": {"five_pct": 3}, "personal": {"five_pct": 20}}, NOW)
+    hal.remarks(memory, [_session("a", last_turn="in_progress")], {"claude": {"five_pct": 3}, "urbangreen": {"five_pct": 20}}, NOW)
     assert "90 percent" in hal.remarks(memory, [_session("a", last_turn="in_progress")], hot, NOW)[0]
 
 

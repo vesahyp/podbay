@@ -20,7 +20,7 @@ tab is what reaches Head Jeeves, or what he sends on with `podbay send`.
 
 ```
   STATE          AGE  CTX  MODEL      ACCT     DIR                  TITLE                        #
-● ? needs you    42m  27%  Opus 5.5   personal Repositories/jeeves  Feature review (claude)      #5
+● ? needs you    42m  27%  Opus 5.5   urbangreen Repositories/jeeves  Feature review (claude)      #5
 ● ? needs you     6m  21%  Fable 5.1  claude   Repositories/sora    Racing game (claude)         #6
   * working      25m  38%  Fable 5.1  claude   Repositories/jeeves  Home console (claude)        #2
   $ shell        now                           ~                    (-zsh)                       #1
@@ -93,7 +93,7 @@ podbay config user-name Alex     # how HAL addresses you; the first start asks a
 podbay config home-repo jeeves   # the repo under ~/Repositories you launch every session from
 podbay config voice off          # HAL stops remarking on what changed (on | off; default on)
 podbay config head-jeeves on     # keep a Head Jeeves session running and send it work (default off)
-podbay config head-jeeves-account personal   # the account he runs as (default: the default account)
+podbay config head-jeeves-account claude   # the account he runs as (default: the default account)
 podbay config head-jeeves-model opus   # the model Head Jeeves runs on, at every start (default opus[1m]: Opus with the 1M window)
 podbay config head-jeeves-compact-at 60   # compact Head Jeeves in place at this context use (a /head-jeeves precompact first), idle only, once per 30 min (default 60; off never)
 podbay config spare-terminals 3   # free terminals kept; podbay closes the oldest extras (default 3)
@@ -183,12 +183,12 @@ login, quota. A second subscription is a second config dir, usually through
 an alias such as
 
 ```
-alias claude-personal='CLAUDE_CONFIG_DIR="$HOME/.claude-personal" command claude'
+alias claude-urbangreen='CLAUDE_CONFIG_DIR="$HOME/.claude-urbangreen" command claude'
 ```
 
 podbay discovers every `~/.claude` and `~/.claude-<label>` directory that
 Claude has used (`podbay/accounts.py`) and labels sessions with the suffix:
-`claude` for the default, `personal` for the one above.
+`claude` for the default, `urbangreen` for the one above. The label `personal` is not an account: podbay skips it and refuses it.
 
 - the **Acct** column and the detail pane name the account
 - the header shows one quota group per account, labelled
