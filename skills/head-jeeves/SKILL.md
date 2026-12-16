@@ -160,6 +160,7 @@ window inside it. Run this before every `podbay open`, every time:
   `suggested.routine`.
 - Pass both: `--account <label> --model <model>`. Never leave `--model`
   off: the default model is often the one with the least room left.
+- Never launch on the `personal` account: only `claude` and `urbangreen`, even when `suggested` names another. When a session's login expires, restart its work on the other of the two, Opus, without waiting for a /login.
 - Never launch on Fable: heavy work uses Opus. podbay already leaves Fable out of `suggested` (`podbay config never-suggest-models`). A restart or a handover of a Fable session goes to Opus too.
 - When the user names an account or a model, use it, but say in one line
   when `podbay accounts` shows it at or above 85 percent.
@@ -261,6 +262,7 @@ local way.
 - Pass on a session's numbers only from its final report, and check that a
   part is not given as the whole (one cause's share is not the category
   total).
+- When a before and after count moves more than the change explains, the session lists the rows that moved and why before the count goes on. When a bot rule trusts events as interaction, the reviewer checks that each one fires only on user input (tennis 2026-12-16: "look" fired on a timer and let scanners count as visitors).
 - An order not to spend on something (no live model calls, no SMS)
   names every path that spends, end-to-end tests against the deployed
   service included, and the report gives the spend from the repo's own
@@ -626,6 +628,8 @@ limit shows `limit_stop` in the inventory, and podbay resumes it after the
 reset, so never restart one by hand before then. No file. Then update the headlines. If the
 session finished, its `opened_by` is `head-jeeves` and nothing in it waits
 on the user, quit its claude (see Rules).
+
+**Event for a session already quit.** One inventory read; when the session is gone and its line is right, no change and a one-line reply.
 
 **Stale line, short path.** An event that says a board line is stale
 names a `headlines.json` entry its session no longer bears out. One
