@@ -224,6 +224,16 @@ local way.
 
 ## Sources and reviews
 
+- The review comes before the release, before any migration onto the
+  release and before the board line. Never tell a session to release
+  ahead of a clean review (clavesa v2.34.0, 2026-12-16: released and
+  migrated, then the review found real iPhones counted as bots and the
+  board line was withdrawn).
+- Before a first prompt, look in the sibling repos for an existing
+  solution and name it in the prompt (the user had to point to
+  ecarbrowser's `__PRERENDER__` flag himself, 2026-12-16).
+- A test run in a gated repo writes to no production store or published
+  file; say so in its first prompt.
 - Every number and every cause you give the user names its source: the
   command, the page, the run or the session it came from. Do not give a
   number that you cannot source.
