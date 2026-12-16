@@ -1,4 +1,4 @@
-.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill
+.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill human-sessions
 
 PODBAY := uv run --project .
 # The installed copy: a worktree at origin/main that scripts/release moves.
@@ -241,6 +241,11 @@ deploy: | infra/.terraform
 
 analytics:
 	analytics/run-analytics.sh; tail -3 analytics/logs/analytics.log
+
+# Human sessions per day in both pipelines, from the local warehouse.
+# BEFORE=<file> also lists the days that moved (a clavesa upgrade).
+human-sessions:
+	@CLAVESA_WORKSPACE=$(CURDIR)/analytics/clavesa AWS_PROFILE=$(PROFILE) python3 scripts/human_sessions.py $(BEFORE)
 
 # The phone app on an emulated iPhone 16 over tests/fixtures/mobile, no AWS:
 # shots into .shots/mobile-fixture-after-*, and the checks (the chat in
