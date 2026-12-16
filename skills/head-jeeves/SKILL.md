@@ -228,7 +228,7 @@ A hand step that a session asks for mid-build (console clicks, an OAuth
 client) waits until a fresh review of the design is clean: the steps
 depend on the design (clavesa Search Console, 2026-12-16: the steps were
 pushed, then withdrawn when the review moved the connector to its own
-Google client). A session's plan to build more than asked ("while Vesa
+Google client). A session's plan to build more than asked ("while the user
 does it I build X") is a plan and gets that review first too.
 
 ## Sources and reviews
