@@ -109,7 +109,8 @@ Nothing else waits on you." Never list the sessions in the reply.
   account and model" below. The first prompt becomes the session's title,
   so start it with the task in a few words.
 - `podbay open` waits until the session is up (up to 180 s; a slow machine
-  takes over a minute) and prints `claude is up in ...`. When it exits 1 it
+  takes over a minute) and prints `claude is up in ...`: the first prompt has
+  arrived, so do not check it again with screen, excerpt or inventory. When it exits 1 it
   prints the end of that terminal's screen instead. Read it: a shell error
   (command not found, no such directory) you can fix and run `podbay open`
   again; a claude prompt on the screen means it did come up late, so check
@@ -346,7 +347,8 @@ For example:
   drops lines it cannot show and lines the user marked tested. Before you
   say anywhere that a line is on the board, read
   `~/.local/state/podbay/mobile/state.json` (`board.sections`) about a
-  minute after the write and find the line there. Your reply, the board and
+  minute after the write and find the line there, with one Monitor that ends
+  when the line appears and no second check. Your reply, the board and
   any push must say the same thing. When the board cannot show a line, ask
   in the reply itself and start a fault session.
 - A session with no entry gets the first sentence of its recap, which is
