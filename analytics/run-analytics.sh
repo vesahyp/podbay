@@ -24,10 +24,10 @@
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # cron runs with a minimal PATH; Homebrew and /usr/local so clavesa, aws
 # and docker resolve by bare name.
-# clavesa-dev's dev binary first: the released clavesa (v2.29.0) has no
-# segments, so it does not publish the catalog the Segments data choice
-# reads. Drop it when a release carries them.
-export PATH="/Users/vesa/Repositories/clavesa-dev/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"
+# The released clavesa (Homebrew), never the clavesa-dev checkout: a dev
+# build writes unreleased runner files, and the live Lambda's pin
+# (analytics/live/clavesa_bots.pin) refuses them.
+export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:$PATH"
 export AWS_PROFILE="${AWS_PROFILE:-personal}"
 export AWS_REGION="${AWS_REGION:-eu-north-1}"
 export CLAVESA_WORKSPACE="$REPO/analytics/clavesa"

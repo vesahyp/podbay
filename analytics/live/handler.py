@@ -31,6 +31,12 @@ The bot filter is the pipeline's: clavesa's shared clavesa_bots, vendored
 by `make live-build`. tests/test_live.py fails when the vendored copy is
 not the pinned clavesa version's.
 
+The Lambda judges each hit alone: it sees one log file and no earlier hits
+of the session. clavesa's session rule from v2.34.1 (a datacenter address
+with one page view and no interaction is a bot) needs the whole session, so
+this counter cannot apply it; the nightly run can. Decided at the v2.34.1
+upgrade.
+
 A day row holds every session id of the day, so a day of ten thousand
 human visits would pass DynamoDB's item size. That day the nightly run
 still has the full answer; this line only says "so far".

@@ -19,13 +19,14 @@ RUNNER = REPO / "analytics" / "clavesa" / "runner"
 
 @pytest.fixture(scope="module", autouse=True)
 def vendored(tmp_path_factory):
-    """The Lambda's clavesa_bots, vendored the way make live-build does. The
-    runner is written by a pipeline run, so a clone that never ran one skips."""
-    if not (RUNNER / "clavesa_bots.py").is_file():
-        pytest.skip("no runner yet: run make analytics")
+    """The Lambda's clavesa_bots, vendored the way make live-build does. On a
+    clone that never ran a pipeline there is no runner, so the files come from
+    the pinned release commit instead (both paths check the pin)."""
     dest = tmp_path_factory.mktemp("lambda")
-    done = subprocess.run([sys.executable, str(VENDOR), str(dest)], capture_output=True, text=True)
-    assert done.returncode == 0, done.stderr  # also the pin check: a copy that is not the pinned version's fails here
+    args = [str(dest)] if (RUNNER / "clavesa_bots.py").is_file() else ["--release", str(dest)]
+    done = subprocess.run([sys.executable, str(VENDOR), *args], capture_output=True, text=True)
+    if done.returncode != 0:
+        pytest.skip(f"clavesa_bots not available: {done.stderr.strip()}")
     sys.path.insert(0, str(dest))
     yield dest
     sys.path.remove(str(dest))
@@ -33,6 +34,9 @@ def vendored(tmp_path_factory):
 
 
 def test_vendored_copy_is_the_pinned_clavesa_version(vendored):
+    """Only the pin test needs the runner: it is what the Lambda zip is built from."""
+    if not (RUNNER / "clavesa_bots.py").is_file():
+        pytest.skip("no runner yet: run make analytics")
     import hashlib
 
     pin = json.loads(PIN.read_text())

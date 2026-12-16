@@ -138,8 +138,8 @@ stats-shots:
 live-build:
 	@rm -rf infra/.build/live && mkdir -p infra/.build/live
 	@uv pip install --quiet --no-compile --target infra/.build/live --python 3.13 -r analytics/live/requirements.txt
+	@$(PODBAY) python scripts/vendor_clavesa_bots.py infra/.build/live || { rm -rf infra/.build/live; exit 1; }
 	@cp analytics/live/handler.py infra/.build/live/
-	@$(PODBAY) python scripts/vendor_clavesa_bots.py infra/.build/live
 	@echo "→ infra/.build/live ($$(du -sh infra/.build/live | cut -f1))"
 
 # After a clavesa upgrade, once a pipeline run has refreshed the runner:
