@@ -1,4 +1,4 @@
-.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill human-sessions
+.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill human-sessions tracker-pin tracker-check
 
 PODBAY := uv run --project .
 # The installed copy: a worktree at origin/main that scripts/release moves.
@@ -71,6 +71,7 @@ test:
 check:
 	@scripts/check-quotes
 	@scripts/check-signals
+	@python3 scripts/vendor_tracker.py --tag
 
 # The installed podbay and status line run from .release/, never from this
 # working tree, so an edit in progress cannot break them (scripts/release).
@@ -148,6 +149,18 @@ live-build:
 live-pin:
 	@$(PODBAY) python scripts/vendor_clavesa_bots.py --pin
 
+# site/tracker.js and mobile/app/tracker.js are clavesa's web-tracker/tracker.js
+# of a public release tag, pinned in analytics/tracker.pin. tracker-pin copies
+# the tag's file into both and pins it (VERSION=v2.34.2); tracker-check checks
+# the copies and the pin against the tag (make check runs it). make deploy and
+# make mobile-deploy refuse a copy that is not the pin's.
+tracker-pin:
+	@test -n "$(VERSION)" || { echo "VERSION=<clavesa tag>, e.g. VERSION=v2.34.2"; exit 1; }
+	@python3 scripts/vendor_tracker.py --pin $(VERSION) && python3 scripts/stamp_sw.py
+
+tracker-check:
+	@python3 scripts/vendor_tracker.py --tag
+
 # One pageview beacon as an iPhone (the bot filter lets it through), then
 # polls /data/live.json until the day's visits grow. The visit counts on
 # the board like any other; run it when the delay is in question.
@@ -188,6 +201,7 @@ MOBILE_ENV = AWS_PROFILE=$(PROFILE) MOBILE_URL=$$($(TF) output -raw mobile_url) 
 # Everything revalidates, the pixel is never stored.
 VAPID_PARAM ?= /jeeves/push
 mobile-deploy: | infra/.terraform
+	@python3 scripts/vendor_tracker.py
 	@BUCKET=$$($(TF) output -raw mobile_bucket); DIST=$$($(TF) output -raw mobile_distribution_id); \
 	VAPID=$$($(AWS) ssm get-parameter --name "$(VAPID_PARAM)" --with-decryption --query Parameter.Value --output text \
 	  | python3 -c 'import json,sys; print(json.load(sys.stdin)["vapid_public"])'); \
@@ -232,6 +246,7 @@ outputs: | infra/.terraform
 # never stored (a cached pixel never reaches the edge and is never logged),
 # and data/ is excluded because the analytics pipeline owns it.
 deploy: | infra/.terraform
+	@python3 scripts/vendor_tracker.py
 	@BUCKET=$$($(TF) output -raw bucket_name); DIST=$$($(TF) output -raw distribution_id); \
 	$(AWS) s3 sync site "s3://$$BUCKET" --delete --exclude ".*" --exclude "data/*" --exclude "t.gif" \
 	  --cache-control "public,no-cache" && \

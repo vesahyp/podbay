@@ -1,0 +1,9 @@
+{
+  "version": "v2.34.2",
+  "source": "web-tracker/tracker.js",
+  "sha256": "970784c569a640b4b80b2686648ce870351761a4ed29c9c778ba25f01b7e6a38",
+  "copies": [
+    "site/tracker.js",
+    "mobile/app/tracker.js"
+  ]
+}

@@ -57,18 +57,24 @@ def _get(url: str) -> bytes:
         return res.read()
 
 
-def release_files(version: str) -> dict[str, bytes]:
-    """The two files as the public tag of `version` ("v2.34.2") has them,
+def tag_files(version: str, paths: tuple[str, ...]) -> dict[str, bytes]:
+    """{path: bytes} of files at the public clavesa tag `version` ("v2.34.2"),
     once GitHub says that tag is a published release (not a draft, not a
-    prerelease)."""
+    prerelease). scripts/vendor_tracker.py uses it too."""
     try:
         rel = json.loads(_get(f"https://api.github.com/repos/{CLAVESA_REPO}/releases/tags/{version}"))
         if rel.get("draft") or rel.get("prerelease"):
             raise ValueError("the release is a draft or a prerelease")
-        raw = f"https://raw.githubusercontent.com/{CLAVESA_REPO}/refs/tags/{version}/internal/runner/files"
-        return {n: _get(f"{raw}/{n}") for n in FILES}
+        raw = f"https://raw.githubusercontent.com/{CLAVESA_REPO}/refs/tags/{version}"
+        return {path: _get(f"{raw}/{path}") for path in paths}
     except (urllib.error.URLError, ValueError, OSError) as e:
         sys.exit(f"cannot read clavesa {version}'s public release tag in {CLAVESA_REPO}: {e}")
+
+
+def release_files(version: str) -> dict[str, bytes]:
+    """The two runner files as the public tag of `version` has them."""
+    got = tag_files(version, tuple(f"internal/runner/files/{n}" for n in FILES))
+    return {n: got[f"internal/runner/files/{n}"] for n in FILES}
 
 
 def check_against_pin() -> dict:
