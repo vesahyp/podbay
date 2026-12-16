@@ -1072,6 +1072,7 @@ class PodbayApp(App):
         # The last command podbay typed into him, and the last /compact: a
         # compact goes only once he has answered everything podbay sent.
         self._head_jeeves_sent_at: datetime | None = None
+        self._stale_fresh_since: dict[str, datetime] = {}  # board.stale_to_tell
         self._head_jeeves_compacted_at: datetime | None = None
         # When the precompact of the round in progress went in; None between rounds.
         self._head_jeeves_precompact_at: datetime | None = None
@@ -1380,7 +1381,7 @@ class PodbayApp(App):
         stale = state["board"].get("stale") or []
         if err is None:
             stale = [ln for ln in stale if ln["key"] in present]
-        new, keep = board.stale_to_tell(stale, told)
+        new, keep = board.stale_to_tell(stale, told, getattr(self, "_stale_fresh_since", None))
         for line in new:
             # Re-read per line: the sends take time and he may delete meanwhile.
             if err is None and line["key"] not in board.load_headlines()[0]:

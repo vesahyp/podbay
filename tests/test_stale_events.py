@@ -1,3 +1,4 @@
+from datetime import timedelta
 from types import SimpleNamespace
 
 from podbay import board
@@ -24,6 +25,7 @@ def test_each_stale_line_reaches_head_jeeves_once_and_a_failed_send_is_retried(t
     PodbayApp._tell_stale_lines(fake, state)
     assert len(sent) == 2 and sent[1].startswith("/head-jeeves event abac-1: The board's progress line for Access control is stale")
     assert board.load_told() == {"s1": "idle"}
+    monkeypatch.setattr(board, "STALE_FORGET_AFTER", timedelta(0))
     PodbayApp._tell_stale_lines(fake, {"board": {"stale": []}})
     assert board.load_told() == {}
 

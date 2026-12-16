@@ -199,7 +199,9 @@ def test_each_stale_line_is_told_once_per_reason(tmp_path):
     assert board.stale_to_tell([idle], told) == ([], {"a": "idle"})
     ended = {"key": "a", "why": "ended"}
     assert board.stale_to_tell([ended], told)[0] == [ended]  # a new reason is news
-    assert board.stale_to_tell([], told) == ([], {})  # fixed: forgotten, so a relapse is told again
+    fresh = {}
+    assert board.stale_to_tell([], told, fresh, NOW) == ([], {"a": "idle"})  # looks fixed: kept for a while
+    assert board.stale_to_tell([], told, fresh, NOW + board.STALE_FORGET_AFTER) == ([], {})  # fixed: forgotten, a relapse is told again
     path = tmp_path / "told.json"
     board.save_told({"a": "idle"}, path)
     assert board.load_told(path) == {"a": "idle"}
@@ -239,3 +241,18 @@ def test_a_session_with_a_background_task_is_not_stale_while_it_runs():
     by = _by_id(board.collect(payload, NOW, headlines))
     assert not by["progress"]["s-bg"].get("stale")
     assert by["progress"]["s-nobg"]["stale"] == "idle"
+
+
+def test_a_told_line_that_flips_fresh_for_one_scan_is_not_told_again():
+    from datetime import timedelta
+    line = {"key": "s1", "why": "idle", "kind": "progress", "words": "w", "name": "n", "title": "t", "text": "x"}
+    fresh, told = {}, {"s1": "idle"}
+    new, told = board.stale_to_tell([], told, fresh, NOW)  # one scan where it looks fresh
+    assert new == [] and told == {"s1": "idle"}
+    new, told = board.stale_to_tell([line], told, fresh, NOW + timedelta(minutes=1))
+    assert new == [] and told == {"s1": "idle"} and fresh == {}
+    new, told = board.stale_to_tell([], told, fresh, NOW + timedelta(minutes=2))
+    new, told = board.stale_to_tell([], told, fresh, NOW + timedelta(minutes=13))  # fresh for good
+    assert told == {}
+    new, told = board.stale_to_tell([line], told, fresh, NOW + timedelta(minutes=14))
+    assert [n["key"] for n in new] == ["s1"]

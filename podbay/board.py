@@ -303,13 +303,37 @@ def stale_lines(found: dict[str, list[dict]], payload: dict, headlines: dict[str
     return out
 
 
-def stale_to_tell(stale: list[dict], told: dict[str, str]) -> tuple[list[dict], dict[str, str]]:
+# A told line that looks fresh for a moment (a session state that flips for
+# one scan) is not forgotten until it has stayed fresh this long: one event
+# per entry per reason, not one per flip (clavesa-bot-filter, 2026-12-16).
+STALE_FORGET_AFTER = timedelta(minutes=10)
+
+
+def stale_to_tell(stale: list[dict], told: dict[str, str], fresh_since: dict[str, datetime] | None = None,
+                  now: datetime | None = None) -> tuple[list[dict], dict[str, str]]:
     """The stale lines Head Jeeves has not heard about for this reason yet,
-    and what `told` becomes: lines no longer stale drop out, so a line
-    that goes stale again is told again."""
+    and what `told` becomes: a line that has stayed not stale for
+    STALE_FORGET_AFTER drops out, so one that goes stale again later is told
+    again. `fresh_since` (kept by the caller between calls) holds when each
+    told line was first seen not stale."""
+    now = now or datetime.now()
+    fresh_since = fresh_since if fresh_since is not None else {}
     now_stale = {line["key"]: line["why"] for line in stale}
     new = [line for line in stale if told.get(line["key"]) != line["why"]]
-    return new, {k: v for k, v in told.items() if now_stale.get(k) == v}
+    keep = {}
+    for k, v in told.items():
+        if now_stale.get(k) == v:
+            fresh_since.pop(k, None)
+            keep[k] = v
+        elif k in now_stale:
+            pass  # stale for another reason: told again as that reason
+        else:
+            since = fresh_since.setdefault(k, now)
+            if now - since < STALE_FORGET_AFTER:
+                keep[k] = v
+    for k in [k for k in fresh_since if k not in told]:
+        del fresh_since[k]
+    return new, keep
 
 
 def load_told(path: Path | None = None) -> dict[str, str]:
