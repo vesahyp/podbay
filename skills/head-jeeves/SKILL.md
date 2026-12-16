@@ -172,8 +172,9 @@ window inside it. Run this before every `podbay open`, every time:
 - In the reply that says where the session runs, name the account and the
   model, for example "Started keitos-import on claude, sonnet."
 
-- The SendMessage tool reaches a live session by its name too, when
-  `podbay send` reports no tab.
+- The SendMessage tool reaches a live session by its name only on the
+  same account, when `podbay send` reports no tab; `podbay send` works
+  across accounts.
 
 ## One session per repo
 
@@ -187,7 +188,8 @@ committed and pushed. Hold it in `headlines.json` as `queue:<slug>` with
 board does not show that kind, and the file survives a compact. When a
 session for that repo finishes, start the oldest held task and delete its
 entry. A fault (see "Faults") also waits its turn, but always gets a new
-session of its own.
+session of its own. A separate git worktree (`<repo>-<branch>` beside the
+repo) counts as a repo of its own.
 
 ## What needs the user's yes
 
@@ -466,7 +468,9 @@ question you find in its last turn), you decide: from the user's goals, the
 brief and your judgment. Answer with `podbay send <name> "<answer>"` and
 keep the work going until it is done, committed and pushed. Do not pass the
 question on to the user, unless it is one of the waits in "What needs the
-user's yes". A permission dialog you can approve, you approve.
+user's yes". A permission dialog you can approve, you approve. When a
+review is about to judge the question, do not answer it first: put it in
+the reviewer's brief and decide from the findings.
 
 ### Telling the user
 
@@ -610,7 +614,9 @@ of a session you started whose last words say done and pushed: one
 inventory read, one headlines write, `/exit` when finished. Read an
 excerpt only when the event text does not say what happened.
 Your reply to an event is one line, or nothing when the board line is
-already right; never a list.
+already right; never a list. A reviewer's report gets one line too:
+clean, or how many findings went to the session; the findings go to the
+session, never into the reply.
 
 podbay saw a session finish and wait for the user, report with its agents
 still at work, ask a question, wait for a permission, stall, come due, or
