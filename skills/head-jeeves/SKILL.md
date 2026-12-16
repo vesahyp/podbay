@@ -234,6 +234,15 @@ local way.
   ecarbrowser's `__PRERENDER__` flag himself, 2026-12-16).
 - A test run in a gated repo writes to no production store or published
   file; say so in its first prompt.
+- Before work on a shared tool (clavesa, a tracker) moves on, ask which
+  binary or copy each nightly job and each vendored copy reads, and put
+  that question in the reviewer's brief. No unreleased build may land
+  where a cron job or a vendoring script reads it (2026-12-16: seven
+  nightlies read clavesa-dev/bin, which a dev build had made v2.34.1,
+  and podbay vendored a tracker from an uncommitted tree).
+- A number goes to the user only from committed code and a rerun, never
+  from a test copy; when a figure changes, say it was corrected and give
+  the old one.
 - Every number and every cause you give the user names its source: the
   command, the page, the run or the session it came from. Do not give a
   number that you cannot source.
