@@ -5,11 +5,11 @@
                                    into DEST (make live-build)
     vendor_clavesa_bots.py --pin   record the installed clavesa version and
                                    the hashes of those files (make live-pin),
-                                   after checking them against the release
-                                   commit in clavesa-dev's git history
+                                   after checking them against the public
+                                   clavesa release tag of that version
     vendor_clavesa_bots.py --release DEST
                                    copy the pinned version's files from that
-                                   release commit (tests on a clone with no
+                                   public tag (tests on a clone with no
                                    runner)
 
 The source is the workspace runner (analytics/clavesa/runner/), which clavesa
@@ -23,19 +23,21 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 RUNNER = REPO / "analytics" / "clavesa" / "runner"
 PIN = REPO / "analytics" / "live" / "clavesa_bots.pin"
 FILES = ("clavesa_bots.py", "clavesa_bots_ranges_v4.txt")
-# The clavesa checkout, read only through git history: a release commit, never
-# its working tree, which may hold unreleased code.
-CLAVESA_DEV = Path(os.environ.get("CLAVESA_DEV", Path.home() / "Repositories" / "clavesa-dev"))
+# The public clavesa repository: a published release and its tag are what
+# was released. A grep of a checkout's history could name a commit that was
+# never tagged or published.
+CLAVESA_REPO = "vesahyp/clavesa"
 
 
 def digest(path: Path) -> str:
@@ -49,19 +51,24 @@ def runner_hashes() -> dict[str, str]:
     return {n: digest(RUNNER / n) for n in FILES}
 
 
-def _git(*args: str) -> bytes:
-    return subprocess.run(["git", "-C", str(CLAVESA_DEV), *args], capture_output=True, check=True).stdout
+def _get(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "podbay-vendor-clavesa-bots"})
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return res.read()
 
 
 def release_files(version: str) -> dict[str, bytes]:
-    """The two files as the release commit of `version` ("v2.34.0") has them."""
+    """The two files as the public tag of `version` ("v2.34.2") has them,
+    once GitHub says that tag is a published release (not a draft, not a
+    prerelease)."""
     try:
-        commit = _git("log", "-n1", "--format=%H", f"--grep=^Release {version}$").decode().strip()
-        if not commit:
-            raise ValueError("no release commit")
-        return {n: _git("show", f"{commit}:internal/runner/files/{n}") for n in FILES}
-    except (subprocess.CalledProcessError, ValueError, OSError) as e:
-        sys.exit(f"cannot read clavesa {version}'s release commit in {CLAVESA_DEV}: {e}")
+        rel = json.loads(_get(f"https://api.github.com/repos/{CLAVESA_REPO}/releases/tags/{version}"))
+        if rel.get("draft") or rel.get("prerelease"):
+            raise ValueError("the release is a draft or a prerelease")
+        raw = f"https://raw.githubusercontent.com/{CLAVESA_REPO}/refs/tags/{version}/internal/runner/files"
+        return {n: _get(f"{raw}/{n}") for n in FILES}
+    except (urllib.error.URLError, ValueError, OSError) as e:
+        sys.exit(f"cannot read clavesa {version}'s public release tag in {CLAVESA_REPO}: {e}")
 
 
 def check_against_pin() -> dict:
@@ -79,7 +86,7 @@ def main(argv: list[str]) -> None:
         got = runner_hashes()
         rel = {n: hashlib.sha256(b).hexdigest() for n, b in release_files(version).items()}
         if got != rel:
-            sys.exit(f"the runner's clavesa_bots files are not the release commit's of clavesa {version} "
+            sys.exit(f"the runner's clavesa_bots files are not the public release tag's of clavesa {version} "
                      "(a dev build wrote them?): run the pipeline with the released clavesa, then make live-pin")
         PIN.write_text(json.dumps({"version": version, "files": got}, indent=2) + "\n")
         print(f"pinned clavesa {version}")
@@ -88,7 +95,7 @@ def main(argv: list[str]) -> None:
         pin = json.loads(PIN.read_text())
         files = release_files(pin["version"])
         if {n: hashlib.sha256(b).hexdigest() for n, b in files.items()} != pin["files"]:
-            sys.exit(f"the release commit's files are not the pin's: {PIN}")
+            sys.exit(f"the release tag's files are not the pin's: {PIN}")
         dest = Path(argv[1])
         dest.mkdir(parents=True, exist_ok=True)
         for n, b in files.items():

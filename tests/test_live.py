@@ -21,7 +21,7 @@ RUNNER = REPO / "analytics" / "clavesa" / "runner"
 def vendored(tmp_path_factory):
     """The Lambda's clavesa_bots, vendored the way make live-build does. On a
     clone that never ran a pipeline there is no runner, so the files come from
-    the pinned release commit instead (both paths check the pin)."""
+    the pinned public release tag instead (both paths check the pin)."""
     dest = tmp_path_factory.mktemp("lambda")
     args = [str(dest)] if (RUNNER / "clavesa_bots.py").is_file() else ["--release", str(dest)]
     done = subprocess.run([sys.executable, str(VENDOR), *args], capture_output=True, text=True)
