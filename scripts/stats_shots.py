@@ -38,6 +38,7 @@ async def main() -> None:
         )
         for name, opts in shots:
             context = await browser.new_context(**opts)
+            await context.add_init_script("window.__PRERENDER__ = true")  # tracker off, no beacons from our own run
             if args.data:
                 body = Path(args.data).read_bytes()
                 await context.route("**/data/analytics.json", lambda route: route.fulfill(body=body, content_type="application/json"))

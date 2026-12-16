@@ -76,6 +76,7 @@ async def main() -> None:
         device = dict(p.devices["iPhone 16"])
         device["viewport"] = {"width": 393, "height": 852}
         context = await browser.new_context(**device)
+        await context.add_init_script("window.__PRERENDER__ = true")  # tracker off, no beacons from our own run
         page = await context.new_page()
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)))

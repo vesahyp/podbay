@@ -7,8 +7,8 @@ Sends one pageview beacon the way the tracker does (a GET for /t.gif
 with the tracker's fields and an iPhone user agent, so the bot filter lets
 it through), then polls /data/live.json every 30 seconds until today's
 visits grow past what they were, and prints the delay. A browser is no
-use here: the page turns the tracker off under automation
-(navigator.webdriver), as it should. One visit lands on the board like any
+use here: the tracker is off when a browser run sets
+window.__PRERENDER__, as it should be for our own runs. One visit lands on the board like any
 other person's; run it when the delay is in question, not on a schedule.
 """
 

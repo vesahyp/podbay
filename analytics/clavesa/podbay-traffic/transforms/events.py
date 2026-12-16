@@ -34,7 +34,8 @@ Every beacon field rides along in the `q` map rather than being
 flattened, so a new event needs no schema change here to be countable.
 
 Bots are flagged, never dropped: human metrics filter on is_bot and the
-crawler story stays visible.
+crawler story stays visible. The classifier is clavesa's shared flag_bots
+(runner image, ADR-043).
 """
 
 import bisect
@@ -42,6 +43,7 @@ import ipaddress
 import os
 from urllib.parse import parse_qs, unquote
 
+from clavesa_bots import flag_bots
 from pyspark.sql import DataFrame, functions as F
 from pyspark.sql.types import MapType, StringType
 
@@ -62,63 +64,6 @@ def _ua(raw):
     if not raw or raw == "-":
         return ""
     return unquote(raw)
-
-
-# Tokens no real browser sends: the automation that does not declare
-# itself, which is most of what a small site actually sees.
-_HEADLESS = ("headless", "phantomjs", "puppeteer", "playwright", "selenium")
-
-# The crawlers worth naming on the board, matched before crawlerdetect so
-# the name is stable across library versions.
-_NAMED_BOTS = (
-    ("googlebot", "Googlebot"),
-    ("google-inspectiontool", "Googlebot"),
-    ("bingbot", "Bingbot"),
-    ("duckduckbot", "DuckDuckBot"),
-    ("yandex", "Yandex"),
-    ("baiduspider", "Baidu"),
-    ("applebot", "Applebot"),
-    ("gptbot", "GPTBot"),
-    ("oai-searchbot", "GPTBot"),
-    ("chatgpt-user", "GPTBot"),
-    ("claudebot", "ClaudeBot"),
-    ("claude-web", "ClaudeBot"),
-    ("anthropic-ai", "ClaudeBot"),
-    ("perplexitybot", "PerplexityBot"),
-    ("bytespider", "Bytespider"),
-    ("ahrefsbot", "Ahrefs"),
-    ("semrushbot", "Semrush"),
-    ("facebookexternalhit", "Facebook"),
-    ("twitterbot", "X"),
-    ("linkedinbot", "LinkedIn"),
-    ("slackbot", "Slack"),
-    ("discordbot", "Discord"),
-    ("telegrambot", "Telegram"),
-    ("mastodon", "Mastodon"),
-)
-
-
-def _bot_name(ua):
-    """The crawler's name, '' for a person. Doubles as the bot flag."""
-    if not ua:
-        return "no user agent"
-    low = ua.lower()
-    for token, name in _NAMED_BOTS:
-        if token in low:
-            return name
-    if any(token in low for token in _HEADLESS):
-        return "headless browser"
-    try:
-        from crawlerdetect import CrawlerDetect
-
-        detector = CrawlerDetect(user_agent=ua)
-        if detector.isCrawler():
-            match = detector.getMatches() or "other crawler"
-            return str(match)[:40]
-    except Exception:
-        # The library missing must not empty the table.
-        pass
-    return ""
 
 
 def _os(ua):
@@ -227,7 +172,6 @@ _CRAWL_PATHS = ("/", "/index.html", "/robots.txt", "/sitemap.xml")
 def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     parse_udf = F.udf(_parse_qs, MapType(StringType(), StringType()))
     ua_udf = F.udf(_ua, StringType())
-    bot_udf = F.udf(_bot_name, StringType())
     os_udf = F.udf(_os, StringType())
     device_udf = F.udf(_device, StringType())
     country_udf = F.udf(_country, StringType())
@@ -237,9 +181,12 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     crawl = (F.col("bot_name") != "") & F.col("_c7").isin(*_CRAWL_PATHS)
 
     hits = (
-        inputs["logs"]
-        .withColumn("ua", ua_udf(F.col("_c10")))
-        .withColumn("bot_name", bot_udf(F.col("ua")))
+        flag_bots(
+            inputs["logs"].withColumn("ua", ua_udf(F.col("_c10"))),
+            ua="ua",
+            ip="_c4",
+            extra_tokens=(),
+        )
         .where(beacon | crawl)
         .withColumn("site", F.lit("podbay"))
         .withColumn("q", parse_udf(F.col("_c11")))
@@ -265,7 +212,7 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
         # 1 = Monday .. 7 = Sunday, so a weekday-by-hour grid sorts itself.
         (((F.dayofweek(ts_local) + 5) % 7) + 1).alias("weekday"),
         F.col("_c2").alias("edge"),
-        (F.col("bot_name") != "").alias("is_bot"),
+        F.col("is_bot"),
         F.col("bot_name"),
         os_udf(F.col("ua")).alias("os"),
         device_udf(F.col("ua")).alias("device"),

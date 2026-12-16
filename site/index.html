@@ -26,9 +26,8 @@
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/style.css">
   <!-- Beacons to /t.gif, read out of the CloudFront access log. The tracker
-       is clavesa's, vendored unmodified from clavesa-dev/web-tracker. A
-       headless browser (the screenshot run) sends nothing. -->
-  <script>window.TRACKER_CONFIG = { enabled: !navigator.webdriver };</script>
+       is clavesa's, vendored unmodified from clavesa-dev/web-tracker. The
+       screenshot runs set window.__PRERENDER__ and send nothing. -->
   <script defer src="/tracker.js"></script>
 </head>
 <body>

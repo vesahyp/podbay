@@ -1,14 +1,11 @@
-"""The live counter (analytics/live/handler.py): one log file to day sets,
-and its bot lists stay the pipeline's."""
+"""The live counter (analytics/live/handler.py): one log file to day sets."""
 
-import ast
 import importlib.util
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 LIVE = REPO / "analytics" / "live" / "handler.py"
-EVENTS = REPO / "analytics" / "clavesa" / "podbay-traffic" / "transforms" / "events.py"
 
 
 def _load():
@@ -17,20 +14,6 @@ def _load():
     sys.modules["live_handler"] = mod
     spec.loader.exec_module(mod)
     return mod
-
-
-def _tuple_from(path: Path, name: str):
-    """A module-level tuple constant, read from source so pyspark is not needed."""
-    tree = ast.parse(path.read_text())
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return ast.literal_eval(node.value)
-    raise AssertionError(f"{name} not in {path}")
-
-
-def test_bot_lists_match_the_pipeline():
-    for name in ("_NAMED_BOTS", "_HEADLESS"):
-        assert _tuple_from(LIVE, name) == _tuple_from(EVENTS, name), f"{name} drifted from events.py"
 
 
 FIELDS = "#Fields: date time x-edge-location sc-bytes c-ip cs-method cs(Host) cs-uri-stem sc-status cs(Referer) cs(User-Agent) cs-uri-query cs(Cookie) x-edge-result-type\n"

@@ -155,7 +155,7 @@ analytics/          clavesa workspace: CloudFront logs to data/analytics.json
                       source spec mobile_logs) to stats/analytics.json in
                       the private state bucket; run-analytics.sh runs it
                       after podbay-traffic at 07:30. make mobile-test adds
-                      podbay-check to its user agent and events.py files
+                      podbay-check to its user agent and the pipeline files
                       those beacons as a bot, so checks never count as use
   live/             the today-so-far Lambda: each log file as it lands, to
                       DynamoDB day rows and data/live.json; its header has
@@ -192,9 +192,9 @@ owns, and uploads `t.gif` as `no-store`. Commit before you deploy.
   on the log bucket runs `analytics/live/handler.py` for each log file
   (`infra/live.tf`), which adds the file's human sessions to a DynamoDB
   row per Helsinki day, by the hour, and writes `data/live.json`; the
-  card charts visits per hour against yesterday. The bot lists are copied
-  from the pipeline's `events.py`, and `tests/test_live.py` fails when
-  they drift. The nightly run stays the record; the card says so. After a
+  card charts visits per hour against yesterday. The pipelines flag bots with clavesa's shared
+  `flag_bots` (runner image); this Lambda still carries its own short
+  bot lists, which the nightly run corrects. The nightly run stays the record; the card says so. After a
   change to the row shape, `make live-backfill` rebuilds the two days.
 
 ## Starved machine

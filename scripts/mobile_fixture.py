@@ -149,6 +149,7 @@ async def fixture_context(p, app_dir: Path, state: dict, msgs: dict, me: dict):
     browser = await p.chromium.launch()
     device = dict(p.devices["iPhone 16"])
     ctx = await browser.new_context(**device, service_workers="block")
+    await ctx.add_init_script("window.__PRERENDER__ = true")  # tracker off
     auth = {"access": "fixture", "refresh": "fixture", "exp": int(time.time() * 1000) + 3600_000, "email": "owner@example.com", "clientId": "fixture"}
     await ctx.add_init_script(f"localStorage.setItem('podbay.auth', {json.dumps(json.dumps(auth))});")
     await ctx.route(f"{ORIGIN}/**", serve)

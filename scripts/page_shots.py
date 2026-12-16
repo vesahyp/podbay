@@ -54,6 +54,7 @@ async def main() -> None:
         )
         for name, opts in shots:
             context = await browser.new_context(**opts)
+            await context.add_init_script("window.__PRERENDER__ = true")  # tracker off, no beacons from our own run
             page = await context.new_page()
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
