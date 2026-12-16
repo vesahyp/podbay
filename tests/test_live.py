@@ -58,8 +58,8 @@ BOT = "Mozilla/5.0%20(compatible;%20Googlebot/2.1)"
 HEADLESS = "Mozilla/5.0%20HeadlessChrome/120"
 
 
-def _line(time, ua, query, stem="/t.gif", date="2026-10-18"):
-    return f"{date}\t{time}\tARN1-C1\t400\t10.0.0.1\tGET\tpodbay.tienoo.com\t{stem}\t200\t-\t{ua}\t{query}\t-\tMiss\n"
+def _line(time, ua, query, stem="/t.gif", date="2026-10-18", ip="10.0.0.1"):
+    return f"{date}\t{time}\tARN1-C1\t400\t{ip}\tGET\tpodbay.tienoo.com\t{stem}\t200\t-\t{ua}\t{query}\t-\tMiss\n"
 
 
 def _q(e, sid, t, **extra):
@@ -104,6 +104,25 @@ def test_counts_people_by_session_and_helsinki_day():
     assert d["g13"] == {"s1"}
     assert not [k for k in d if k[0] in "vcg" and k[1:].isdigit() and k not in ("v13", "c13", "g13")]
     assert days["2026-10-19"]["v01"] == {"s5"}
+
+
+def test_a_datacenter_ip_alone_is_no_bot_here():
+    """The Lambda keeps clavesa's per-hit rules and leaves the datacenter
+    address alone out (v2.34.1): a VPN reader counts, an old Chrome from a
+    datacenter does not."""
+    mod = _load()
+    from clavesa_bots import is_datacenter
+
+    dc = "1.12.0.1"
+    assert is_datacenter(dc)
+    noon = 1792317600000
+    old_chrome = "Mozilla/5.0%20(Windows%20NT%2010.0)%20AppleWebKit/537.36%20Chrome/90.0.4430.93%20Safari/537.36"
+    days = mod.count([
+        FIELDS,
+        _line("10:00:00", UA, _q("pageview", "vpn", noon), ip=dc),
+        _line("10:00:01", old_chrome, _q("pageview", "old", noon), ip=dc),
+    ])
+    assert days["2026-10-18"]["visits"] == {"vpn"}
 
 
 def test_a_visit_that_crosses_the_hour_counts_once_per_set():

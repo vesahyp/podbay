@@ -163,7 +163,7 @@ live-logs:
 live-backfill: | infra/.terraform
 	@AWS_PROFILE=$(PROFILE) TABLE=$$($(TF) output -raw live_table) SITE_BUCKET=$$($(TF) output -raw bucket_name) \
 	  LOGS_BUCKET=$$($(TF) output -raw logs_bucket_name) \
-	  $(PODBAY) --with boto3 --with crawlerdetect --with tzdata python scripts/live_backfill.py $(DAYS)
+	  $(PODBAY) --with boto3 --with crawlerdetect==0.4.3 --with tzdata python scripts/live_backfill.py $(DAYS)
 
 # The podbay mobile API Lambda (mobile/api/) for Terraform's archive_file.
 # py_webauthn needs cryptography, a compiled wheel, so the install asks for

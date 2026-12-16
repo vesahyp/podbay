@@ -32,10 +32,18 @@ by `make live-build`. tests/test_live.py fails when the vendored copy is
 not the pinned clavesa version's.
 
 The Lambda judges each hit alone: it sees one log file and no earlier hits
-of the session. clavesa's session rule from v2.34.1 (a datacenter address
-with one page view and no interaction is a bot) needs the whole session, so
-this counter cannot apply it; the nightly run can. Decided at the v2.34.1
-upgrade.
+of the session. It applies clavesa's per-hit rules (classify(): the user
+agent, and Chrome older than 100 only from a datacenter IP) and leaves the
+datacenter address alone out: bot_name() would make every datacenter hit a
+bot, VPN and corporate-proxy readers too. clavesa's session rule from
+v2.34.1 (a datacenter address is a bot only when its session saw at most
+one page view and no interaction) needs the whole session, so only the
+nightly run applies it. The gap: a scanner from a datacenter that loads the
+tracker, sends one pageview and does nothing else counts here as a visit
+and is gone from the nightly numbers. On podbay.tienoo.com the session
+rule found 11 such sessions from 2026-10-03 to 2026-12-16, about one a
+week, so the live count can be one higher than the nightly one on some
+days. Decided at the v2.34.1 upgrade.
 
 A day row holds every session id of the day, so a day of ten thousand
 human visits would pass DynamoDB's item size. That day the nightly run
@@ -65,7 +73,7 @@ TTL_DAYS = 100
 # (infra/.build/live), from the runner of the pinned clavesa version
 # (analytics/live/clavesa_bots.pin). Stdlib only; crawlerdetect adds the
 # long tail when it is installed.
-from clavesa_bots import bot_name  # noqa: E402
+from clavesa_bots import classify  # noqa: E402
 
 
 # --- the log file ------------------------------------------------------------
@@ -136,7 +144,9 @@ def count(lines) -> dict[str, dict[str, set[str]]]:
         if not q.get("e") or not sid:
             continue
         ua = row.get("cs(User-Agent)", "")
-        if bot_name(unquote(ua) if ua != "-" else "", row.get("c-ip")):
+        # The per-hit name only; a datacenter IP alone is not a bot here
+        # (see the module docstring).
+        if classify(unquote(ua) if ua != "-" else "", row.get("c-ip"))[0]:
             continue
         when = local_time(q, row["date"], row["time"])
         day = days.setdefault(when.date().isoformat(), {"visits": set(), "copies": set(), "github": set()})

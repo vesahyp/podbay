@@ -3,4 +3,4 @@
 # Example:
 #   pyasn>=1.6
 #   crawlerdetect>=0.3
-crawlerdetect>=0.3
+crawlerdetect==0.4.3
