@@ -1,2 +1,2 @@
-crawlerdetect>=0.3
+crawlerdetect==0.4.3
 tzdata

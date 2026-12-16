@@ -69,6 +69,13 @@ def _ua(raw):
     return unquote(raw)
 
 
+_CHECK_TOKEN = "podbay-check"
+_EARLY_CHECK_UA = (
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 "
+    "(KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+)
+
+
 def _os(ua):
     """Coarse OS. iPad before Mac: an iPad on the desktop site says Macintosh."""
     if not ua:
@@ -203,6 +210,22 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     )
     ts_local = F.from_utc_timestamp(ts_utc, "Europe/Helsinki")
 
+    # Before 2026-11-09 podbay's own check runs (make mobile-test) sent
+    # Playwright's iPhone 16 string bare, with no podbay-check token. That
+    # string is also what the real phone sends, so no user-agent rule can
+    # tell them apart; the reviewed logs show 23 such runs on 2026-11-08
+    # (one address, a new device id each), and the real phone is not in the
+    # logs before then. From 2026-11-09 the token is in every check run's
+    # user agent and this rule stops. A later untagged Playwright run
+    # (2026-11-17) cannot be told from the phone and counts as a visit.
+    _early_check = (
+        (F.to_date(ts_local) < F.lit("2026-11-09").cast("date"))
+        & (F.col("ua") == _EARLY_CHECK_UA)
+    )
+    # Own check runs keep the name podbay-check in the bot breakdown, not
+    # flag_bots' "headless browser".
+    _own_check = _early_check | F.lower(F.col("ua")).contains(_CHECK_TOKEN)
+
     events = hits.select(
         F.col("site"),
         F.when(F.col("_c7") == "/t.gif", F.col("q")["e"]).otherwise(F.lit("crawl")).alias("e"),
@@ -215,8 +238,8 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
         # 1 = Monday .. 7 = Sunday, so a weekday-by-hour grid sorts itself.
         (((F.dayofweek(ts_local) + 5) % 7) + 1).alias("weekday"),
         F.col("_c2").alias("edge"),
-        F.col("is_bot"),
-        F.col("bot_name"),
+        (F.col("is_bot") | _own_check).alias("is_bot"),
+        F.when(_own_check, F.lit(_CHECK_TOKEN)).otherwise(F.col("bot_name")).alias("bot_name"),
         os_udf(F.col("ua")).alias("os"),
         device_udf(F.col("ua")).alias("device"),
         country_udf(F.col("_c4")).alias("country"),

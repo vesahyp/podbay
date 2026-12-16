@@ -43,7 +43,10 @@
   // A site's own headless runs (a prerender, screenshots, an end-to-end test)
   // set window.__PRERENDER__ in an init script, and the tracker is off for
   // them whatever the site's config says: no site needs its own check.
-  if (window.__PRERENDER__) config.enabled = false;
+  // Only the boolean true counts: an element with id="__PRERENDER__" is
+  // also window.__PRERENDER__, and a page must not switch tracking off by
+  // having one.
+  if (window.__PRERENDER__ === true) config.enabled = false;
 
   // The signed-in identity, when the site hands one over (see setAuthId). Null
   // for every visit that never signs in, which is most of them.
@@ -52,15 +55,8 @@
   // navigator.language, read once: "fi-FI", "en-US". A browser can change it
   // mid-visit, but the next page load reads it again, which is enough.
   var browserLang = "";
-  var browserLangs = "";
   try {
     browserLang = trunc(navigator.language || "", 35);
-    // The full preference list, for session_start only: it is a property of
-    // the browser, not of each hit, and every hit carrying it would add ~20
-    // bytes to every log line for nothing.
-    if (navigator.languages && navigator.languages.length) {
-      browserLangs = trunc([].slice.call(navigator.languages, 0, 5).join(","), 100);
-    }
   } catch (e) {}
 
   var UID_KEY = "clv_uid";
@@ -263,8 +259,7 @@
       track("session_start", {
         ref: trunc(document.referrer, 100),
         vw: window.innerWidth,
-        vh: window.innerHeight,
-        bls: browserLangs || null
+        vh: window.innerHeight
       });
     }
 

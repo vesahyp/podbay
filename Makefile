@@ -1,4 +1,4 @@
-.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-check live-logs live-backfill
+.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill
 
 PODBAY := uv run --project .
 # The installed copy: a worktree at origin/main that scripts/release moves.
@@ -139,7 +139,14 @@ live-build:
 	@rm -rf infra/.build/live && mkdir -p infra/.build/live
 	@uv pip install --quiet --no-compile --target infra/.build/live --python 3.13 -r analytics/live/requirements.txt
 	@cp analytics/live/handler.py infra/.build/live/
+	@$(PODBAY) python scripts/vendor_clavesa_bots.py infra/.build/live
 	@echo "→ infra/.build/live ($$(du -sh infra/.build/live | cut -f1))"
+
+# After a clavesa upgrade, once a pipeline run has refreshed the runner:
+# records the version and the hashes of its clavesa_bots files that the
+# Lambda zip must carry (analytics/live/clavesa_bots.pin).
+live-pin:
+	@$(PODBAY) python scripts/vendor_clavesa_bots.py --pin
 
 # One pageview beacon as an iPhone (the bot filter lets it through), then
 # polls /data/live.json until the day's visits grow. The visit counts on

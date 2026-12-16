@@ -27,9 +27,9 @@ A backfill (scripts/live_backfill.py) rebuilds chosen days from the
 log files on S3 with process(force=True, only_days=...); the marker
 rows stay, so the S3 event keeps skipping files it has seen.
 
-The bot filter is the pipeline's: the named crawlers and the headless
-tokens in analytics/clavesa/podbay-traffic/transforms/events.py, then
-crawlerdetect. tests/test_live.py fails when the two lists drift.
+The bot filter is the pipeline's: clavesa's shared clavesa_bots, vendored
+by `make live-build`. tests/test_live.py fails when the vendored copy is
+not the pinned clavesa version's.
 
 A day row holds every session id of the day, so a day of ten thousand
 human visits would pass DynamoDB's item size. That day the nightly run
@@ -54,64 +54,12 @@ LIVE_KEY = os.environ.get("LIVE_KEY", "data/live.json")
 # Rows outlive their use by three months, like the raw logs.
 TTL_DAYS = 100
 
-# --- the pipeline's bot filter, verbatim ------------------------------------
-_HEADLESS = ("headless", "phantomjs", "puppeteer", "playwright", "selenium")
-
-_NAMED_BOTS = (
-    ("googlebot", "Googlebot"),
-    ("google-inspectiontool", "Googlebot"),
-    ("bingbot", "Bingbot"),
-    ("duckduckbot", "DuckDuckBot"),
-    ("yandex", "Yandex"),
-    ("baiduspider", "Baidu"),
-    ("applebot", "Applebot"),
-    ("gptbot", "GPTBot"),
-    ("oai-searchbot", "GPTBot"),
-    ("chatgpt-user", "GPTBot"),
-    ("claudebot", "ClaudeBot"),
-    ("claude-web", "ClaudeBot"),
-    ("anthropic-ai", "ClaudeBot"),
-    ("perplexitybot", "PerplexityBot"),
-    ("bytespider", "Bytespider"),
-    ("ahrefsbot", "Ahrefs"),
-    ("semrushbot", "Semrush"),
-    ("facebookexternalhit", "Facebook"),
-    ("twitterbot", "X"),
-    ("linkedinbot", "LinkedIn"),
-    ("slackbot", "Slack"),
-    ("discordbot", "Discord"),
-    ("telegrambot", "Telegram"),
-    ("mastodon", "Mastodon"),
-)
-
-_warned = False
-
-
-def bot_name(ua: str) -> str:
-    """The crawler's name, '' for a person. Same answer as the pipeline."""
-    global _warned
-    if not ua:
-        return "no user agent"
-    low = ua.lower()
-    for token, name in _NAMED_BOTS:
-        if token in low:
-            return name
-    if any(token in low for token in _HEADLESS):
-        return "headless browser"
-    try:
-        from crawlerdetect import CrawlerDetect
-
-        detector = CrawlerDetect(user_agent=ua)
-        if detector.isCrawler():
-            match = detector.getMatches() or "other crawler"
-            return str(match)[:40]
-    except ImportError:
-        if not _warned:
-            print("warn: crawlerdetect missing, only the named crawlers are filtered", file=sys.stderr)
-            _warned = True
-    except Exception:
-        pass
-    return ""
+# --- the bot filter: clavesa's shared classifier ------------------------------
+# clavesa_bots.py and its ranges file are copied in by `make live-build`
+# (infra/.build/live), from the runner of the pinned clavesa version
+# (analytics/live/clavesa_bots.pin). Stdlib only; crawlerdetect adds the
+# long tail when it is installed.
+from clavesa_bots import bot_name  # noqa: E402
 
 
 # --- the log file ------------------------------------------------------------
@@ -182,7 +130,7 @@ def count(lines) -> dict[str, dict[str, set[str]]]:
         if not q.get("e") or not sid:
             continue
         ua = row.get("cs(User-Agent)", "")
-        if bot_name(unquote(ua) if ua != "-" else ""):
+        if bot_name(unquote(ua) if ua != "-" else "", row.get("c-ip")):
             continue
         when = local_time(q, row["date"], row["time"])
         day = days.setdefault(when.date().isoformat(), {"visits": set(), "copies": set(), "github": set()})

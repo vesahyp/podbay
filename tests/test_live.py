@@ -1,11 +1,43 @@
 """The live counter (analytics/live/handler.py): one log file to day sets."""
 
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO = Path(__file__).resolve().parent.parent
 LIVE = REPO / "analytics" / "live" / "handler.py"
+
+
+VENDOR = REPO / "scripts" / "vendor_clavesa_bots.py"
+PIN = REPO / "analytics" / "live" / "clavesa_bots.pin"
+RUNNER = REPO / "analytics" / "clavesa" / "runner"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def vendored(tmp_path_factory):
+    """The Lambda's clavesa_bots, vendored the way make live-build does. The
+    runner is written by a pipeline run, so a clone that never ran one skips."""
+    if not (RUNNER / "clavesa_bots.py").is_file():
+        pytest.skip("no runner yet: run make analytics")
+    dest = tmp_path_factory.mktemp("lambda")
+    done = subprocess.run([sys.executable, str(VENDOR), str(dest)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr  # also the pin check: a copy that is not the pinned version's fails here
+    sys.path.insert(0, str(dest))
+    yield dest
+    sys.path.remove(str(dest))
+    sys.modules.pop("clavesa_bots", None)
+
+
+def test_vendored_copy_is_the_pinned_clavesa_version(vendored):
+    import hashlib
+
+    pin = json.loads(PIN.read_text())
+    for name, want in pin["files"].items():
+        assert hashlib.sha256((vendored / name).read_bytes()).hexdigest() == want, f"{name} is not clavesa {pin['version']}'s"
 
 
 def _load():
