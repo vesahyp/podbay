@@ -99,6 +99,9 @@ def _session_dict(s: Session, now: datetime, paused: dict[str, dict] | None = No
         "last_activity_at": s.activity_at.isoformat() if s.has_transcript else None,
         "idle_minutes": idle_minutes,
         "turn_ended": s.turn_ended,
+        # Background Bash commands and Monitors still running: while there
+        # is one the session is not idle, whatever its last turn says.
+        "background_tasks": len(s.running_background_tasks(now)),
         "last_text": _collapse(s.recap, 300) if s.recap else None,
         "waiting_on": s.waiting_on,
         "context_pct": s.context_pct,

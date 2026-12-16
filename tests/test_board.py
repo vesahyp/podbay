@@ -227,3 +227,15 @@ def test_a_topic_line_in_the_home_repo_is_not_ended_while_a_session_works_there(
     payload["sessions"] = payload["sessions"][1:]
     keys = {line["key"] for line in board.stale_lines(board.collect(payload, NOW, headlines), payload, headlines)}
     assert keys == {"progress:node-security"}
+
+
+def test_a_session_with_a_background_task_is_not_stale_while_it_runs():
+    # clavesa-bot-filter, 2026-12-16: gates ran in a background shell for an hour.
+    payload = {"sessions": [
+        _session(session_id="s-bg", name="bg-1", state="needs_you", age_seconds=2 * 3600, background_tasks=1),
+        _session(session_id="s-nobg", name="nobg-1", state="needs_you", age_seconds=2 * 3600, background_tasks=0),
+    ]}
+    headlines = {"s-bg": {"kind": "progress", "text": "Gates running"}, "s-nobg": {"kind": "progress", "text": "Gates running"}}
+    by = _by_id(board.collect(payload, NOW, headlines))
+    assert not by["progress"]["s-bg"].get("stale")
+    assert by["progress"]["s-nobg"]["stale"] == "idle"

@@ -552,6 +552,60 @@ def read_limit_stop(path: Path, session_id: str, transcript: dict | None = None,
     return agent_limit_stop(path.parent, session_id, transcript["engaged_at"] or transcript["last_turn_ts"], now or datetime.now())
 
 
+# Per transcript path: {"ino", "offset", "tasks", "carry"}. The tail window
+# (TAIL_BYTES) cannot hold a background launch once a long idle session has
+# written more than that after it (api-request records, wakeups), so the
+# tasks are read by their own scan over the whole file, only the appended
+# bytes each time (clavesa-bot-filter, 2026-12-16: a launch 680 KB before the
+# end, the session called idle for 30 minutes while its gates ran).
+_BG_SCAN: dict[str, dict] = {}
+_BG_MARKERS = (b"backgroundTaskId", b'"timeoutMs"', b'"task_id"', b"<task-notification>")
+
+
+def scan_background_tasks(path: Path) -> dict:
+    """The background Bash commands and Monitors of the whole transcript
+    (the last TAIL_GROW_MAX_BYTES of it): id -> {"id", "ts", "timeout_ms",
+    "ended"}. Incremental: a second call reads only what was appended."""
+    try:
+        st = path.stat()
+    except OSError:
+        return {}
+    key = str(path)
+    state = _BG_SCAN.get(key)
+    if state is None or state["ino"] != st.st_ino or st.st_size < state["offset"]:
+        state = {"ino": st.st_ino, "offset": max(0, st.st_size - TAIL_GROW_MAX_BYTES), "tasks": {}, "carry": b""}
+        _BG_SCAN[key] = state
+        if state["offset"]:
+            state["skip_first"] = True
+    try:
+        with path.open("rb") as fh:
+            fh.seek(state["offset"])
+            data = fh.read(max(0, st.st_size - state["offset"]))
+    except OSError:
+        return state["tasks"]
+    state["offset"] += len(data)
+    data = state["carry"] + data
+    lines = data.split(b"\n")
+    state["carry"] = lines.pop()  # a line the writer has not finished yet
+    if state.pop("skip_first", False) and lines:
+        lines = lines[1:]  # the read began inside a line
+    for raw in lines:
+        if not any(m in raw for m in _BG_MARKERS):
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        try:
+            record = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(record, dict) or record.get("isCompactSummary"):
+            continue
+        if record.get("type") == "user" and not record.get("isSidechain"):
+            _note_background_task(record, state["tasks"])
+        if "<task-notification>" in text:
+            _end_notified_tasks(text, state["tasks"])
+    return state["tasks"]
+
+
 def _note_background_task(record: dict, tasks: dict) -> None:
     """A background Bash launch (`backgroundTaskId`) or a Monitor
     (`taskId` + `timeoutMs`) starts a task; a TaskStop result (`task_id`)
@@ -1262,7 +1316,7 @@ def gather_sessions(
                 has_transcript=path is not None,
                 repos_touched=sorted(transcript.get("repos_touched", set())),
                 repos_edited=sorted(transcript.get("repos_edited", set())),
-                background_tasks=list(transcript.get("background_tasks", {}).values()),
+                background_tasks=list((scan_background_tasks(path) if path is not None else {}).values()),
                 subagents_running=subagents_running,
                 subagent_written_at=subagent_written_at,
                 waiting_on=waiting_on,

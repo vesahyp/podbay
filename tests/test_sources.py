@@ -1294,3 +1294,30 @@ def test_a_live_session_on_a_removed_label_is_listed_and_its_terminal_is_not_fre
     assert "personal (removed)" in inventory.render_table(payload)
     # Still no account: podbay never offers or runs anything as it.
     assert [a.label for a in accounts_mod.discover(home)] == ["claude"]
+
+
+def test_a_background_launch_far_before_the_tail_window_still_counts(tmp_path):
+    # clavesa-bot-filter, 2026-12-16: the launch was 680 KB before the end of
+    # the transcript, outside the 512 KB tail, so the session read as idle.
+    from podbay.sources import scan_background_tasks
+
+    def rec(ts, **kw):
+        return {"type": "user", "timestamp": ts, "toolUseResult": kw, "message": {"content": "x"}}
+
+    path = tmp_path / "long.jsonl"
+    lines = [_line(rec("2026-12-16T15:56:28Z", backgroundTaskId="bgate")),
+             _line(rec("2026-12-16T15:57:00Z", backgroundTaskId="bdone"))]
+    lines.append(_line({"type": "queue-operation", "timestamp": "2026-12-16T16:00:00Z",
+                        "content": "<task-notification>\n<task-id>bdone</task-id>\n</task-notification>"}))
+    lines += [_line({"type": "api-request-blob", "blob": "y" * 4000}) for _ in range(300)]  # over 1 MB
+    lines.append(_line({"type": "user", "timestamp": "2026-12-16T16:30:00Z", "message": {"content": "hello"}}))
+    path.write_text("\n".join(lines) + "\n")
+
+    assert "bgate" not in tail_read_transcript(path, tail_bytes=64 * 1024)["background_tasks"]
+    tasks = scan_background_tasks(path)
+    assert {k: v["ended"] for k, v in tasks.items()} == {"bgate": False, "bdone": True}
+
+    with path.open("a") as fh:  # only the appended bytes are read next time, and an end is seen
+        fh.write(_line({"type": "queue-operation", "timestamp": "2026-12-16T17:00:00Z",
+                        "content": "<task-notification>\n<task-id>bgate</task-id>\n</task-notification>"}) + "\n")
+    assert scan_background_tasks(path)["bgate"]["ended"] is True

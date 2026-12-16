@@ -257,6 +257,8 @@ def _stale(session: dict, kind: str, now: datetime) -> tuple[str, str] | None:
     if session.get("limit_stop"):
         return "limit", "the session is stopped on a usage limit"
     seconds = session.get("age_seconds") or 0
+    if session.get("background_tasks"):
+        return None  # a background shell or Monitor runs: it is not idle
     if kind == "progress" and session.get("state") == NEEDS_YOU and seconds >= STALE_IDLE.total_seconds():
         return "idle", f"the session has been idle for {humanize_age(seconds)}"
     return None
