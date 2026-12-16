@@ -35,15 +35,18 @@ The Lambda judges each hit alone: it sees one log file and no earlier hits
 of the session. It applies clavesa's per-hit rules (classify(): the user
 agent, and Chrome older than 100 only from a datacenter IP) and leaves the
 datacenter address alone out: bot_name() would make every datacenter hit a
-bot, VPN and corporate-proxy readers too. clavesa's session rule from
-v2.34.1 (a datacenter address is a bot only when its session saw at most
-one page view and no interaction) needs the whole session, so only the
-nightly run applies it. The gap: a scanner from a datacenter that loads the
-tracker, sends one pageview and does nothing else counts here as a visit
-and is gone from the nightly numbers. On podbay.tienoo.com the session
-rule found 11 such sessions from 2026-10-03 to 2026-12-16, about one a
-week, so the live count can be one higher than the nightly one on some
-days. Decided at the v2.34.1 upgrade.
+bot, VPN and corporate-proxy readers too. The nightly run applies clavesa's
+session rule (flag_bots with session= and event=, from v2.34.2): a
+datacenter address is a bot only when its session saw at most one page view
+and no interaction, and a bot user agent on one hit makes every hit of the
+session a bot. Both need the whole session, so the live count can be higher
+than the nightly one. A scanner from a datacenter that loads the tracker,
+sends one pageview and does nothing else counts here as a visit and is gone
+from the nightly numbers: on podbay.tienoo.com the nightly found 11 such
+sessions from 2026-10-03 to 2026-12-16, about one a week. A session with a
+bot user agent on some hits only (a Playwright run's unload beacons) counts
+here too: the nightly found none to 2026-12-16. Decided at the v2.34.1
+upgrade, measured at v2.34.2.
 
 A day row holds every session id of the day, so a day of ten thousand
 human visits would pass DynamoDB's item size. That day the nightly run

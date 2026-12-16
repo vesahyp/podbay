@@ -178,6 +178,14 @@ def _country(ip):
 # would be a count of assets, not of visits.
 _CRAWL_PATHS = ("/", "/index.html", "/robots.txt", "/sitemap.xml")
 
+# The app's own events that only a person causes, beside clavesa's click,
+# scroll, inp and email_click: tab, send and reply-open fire only on a tap
+# (go() runs from tap handlers only; fromHash does not send tab). Never an
+# event that fires on load, on a timer or by itself: viewport-stuck (a
+# timer), push-open (on load after a notification opened the app), error,
+# passkey, signin, push, view or displayed.
+INTERACTION_EVENTS = ("tab", "send", "reply-open")
+
 
 def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     parse_udf = F.udf(_parse_qs, MapType(StringType(), StringType()))
@@ -190,16 +198,30 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     beacon = (F.col("_c7") == "/t.gif") & has_query
     crawl = (F.col("bot_name") != "") & F.col("_c7").isin(*_CRAWL_PATHS)
 
+    # The session id and the event name come before flag_bots, which needs
+    # both for its session rule (clavesa v2.34.2, ADR-043): one bot verdict
+    # per session, and a datacenter address is a bot only when its session
+    # saw at most one page view and no interaction. A row that is not a
+    # beacon has no session, and a datacenter address alone makes it a bot.
+    logs = (
+        inputs["logs"]
+        .withColumn("ua", ua_udf(F.col("_c10")))
+        .withColumn("q", F.when(beacon, parse_udf(F.col("_c11"))))
+        .withColumn("sid", F.when(F.col("q")["sid"] != "", F.col("q")["sid"]))
+        .withColumn("e", F.when(F.col("_c7") == "/t.gif", F.col("q")["e"]).otherwise(F.lit("crawl")))
+    )
     hits = (
         flag_bots(
-            inputs["logs"].withColumn("ua", ua_udf(F.col("_c10"))),
+            logs,
             ua="ua",
             ip="_c4",
+            session="sid",
+            event="e",
             extra_tokens=("podbay-check",),
+            interaction_events=INTERACTION_EVENTS,
         )
         .where(beacon | crawl)
         .withColumn("site", F.lit("podbay-mobile"))
-        .withColumn("q", parse_udf(F.col("_c11")))
     )
 
     # The beacon's own millisecond clock; the log's time is the fallback so
@@ -228,9 +250,9 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
 
     events = hits.select(
         F.col("site"),
-        F.when(F.col("_c7") == "/t.gif", F.col("q")["e"]).otherwise(F.lit("crawl")).alias("e"),
+        F.col("e"),
         F.col("q")["uid"].alias("uid"),
-        F.col("q")["sid"].alias("sid"),
+        F.col("sid"),
         F.when(F.col("_c7") == "/t.gif", F.col("q")["p"]).otherwise(F.col("_c7")).alias("path"),
         ts_utc.alias("event_ts"),
         F.to_date(ts_local).alias("day"),
