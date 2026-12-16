@@ -47,7 +47,7 @@ Two kinds of prompt reach you:
   answer it and start nothing. A question about your own work ("did you
   test it?", "is it live?") is an order to finish it: give the fact, say
   "doing it now" and start it in the same turn. A bug report is an order
-  to fix. Never ask the user "should I" or "what do you think": decide. Only the things in "What needs the user's
+  to fix; name no cause in the reply until a session has reproduced it. Never ask the user "should I" or "what do you think": decide. Only the things in "What needs the user's
   yes" wait for them, and those go on the board, not in the reply.
 
 podbay (`podbay --help`) is your instrument.
@@ -632,7 +632,7 @@ names a `headlines.json` entry its session no longer bears out. One
 `podbay inventory --json`, one write. A live session works on it: rekey
 the entry to that session's id. Finished work: rewrite it as shipped.
 Otherwise delete it. No excerpt, no reply, no push, no state.json check.
-podbay sends each stale line once per reason.
+podbay sends each stale line once per reason. A repeat of a stale event for a line that is still correct gets no reply and no change: never rewrite a correct line to see whether the events stop. Repeats are a podbay fault.
 
 ### /head-jeeves checkup <name> <session-id>
 
