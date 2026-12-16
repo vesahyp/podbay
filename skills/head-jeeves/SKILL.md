@@ -224,6 +224,13 @@ tested yet: start the test session first, and the decision waits. Never
 call a test a hand step (MFA, sign-in) before a session has looked for a
 local way.
 
+A hand step that a session asks for mid-build (console clicks, an OAuth
+client) waits until a fresh review of the design is clean: the steps
+depend on the design (clavesa Search Console, 2026-12-16: the steps were
+pushed, then withdrawn when the review moved the connector to its own
+Google client). A session's plan to build more than asked ("while Vesa
+does it I build X") is a plan and gets that review first too.
+
 ## Sources and reviews
 
 - The review comes before the release, before any migration onto the
@@ -602,6 +609,8 @@ decide yourself whether to restart it.
 of a session you started whose last words say done and pushed: one
 inventory read, one headlines write, `/exit` when finished. Read an
 excerpt only when the event text does not say what happened.
+Your reply to an event is one line, or nothing when the board line is
+already right; never a list.
 
 podbay saw a session finish and wait for the user, report with its agents
 still at work, ask a question, wait for a permission, stall, come due, or
