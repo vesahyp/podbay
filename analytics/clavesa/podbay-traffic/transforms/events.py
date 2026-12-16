@@ -183,15 +183,20 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
 
     has_query = F.col("_c11").isNotNull() & (F.col("_c11") != "") & (F.col("_c11") != "-")
     beacon = (F.col("_c7") == "/t.gif") & has_query
-    crawl = (F.col("bot_name") != "") & F.col("_c7").isin(*_CRAWL_PATHS)
+    page = F.col("_c7").isin(*_CRAWL_PATHS)
+    crawl = (F.col("bot_name") != "") & page
 
     # The session id and the event name come before flag_bots, which needs
     # both for its session rule (clavesa v2.34.2, ADR-043): one bot verdict
     # per session, and a datacenter address is a bot only when its session
     # saw at most one page view and no interaction. A row that is not a
     # beacon has no session, and a datacenter address alone makes it a bot.
+    # Only beacons and page requests go in: the rows left out have no
+    # session, so no verdict changes, and the session window shuffles less.
+    # A page request is kept as a crawl only when flag_bots names a bot.
     logs = (
         inputs["logs"]
+        .where(beacon | page)
         .withColumn("ua", ua_udf(F.col("_c10")))
         .withColumn("q", F.when(beacon, parse_udf(F.col("_c11"))))
         .withColumn("sid", F.when(F.col("q")["sid"] != "", F.col("q")["sid"]))
