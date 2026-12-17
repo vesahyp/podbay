@@ -48,6 +48,11 @@ bot user agent on some hits only (a Playwright run's unload beacons) counts
 here too: the nightly found none to 2026-12-16. Decided at the v2.34.1
 upgrade, measured at v2.34.2.
 
+A session whose browser reported navigator.webdriver (wd=1 on
+session_start, clavesa v2.34.3's tracker) is a headless browser here as in
+the nightly: its id goes into the day row's wd set, and day_summary leaves
+the sessions of both days' wd sets out of every count.
+
 A day row holds every session id of the day, so a day of ten thousand
 human visits would pass DynamoDB's item size. That day the nightly run
 still has the full answer; this line only says "so far".
@@ -146,12 +151,21 @@ def count(lines) -> dict[str, dict[str, set[str]]]:
         sid = q.get("sid")
         if not q.get("e") or not sid:
             continue
+        when = local_time(q, row["date"], row["time"])
+        if q.get("wd", "").lower() in ("1", "true"):
+            # navigator.webdriver (the tracker's wd=1 on session_start): the
+            # whole session is a headless browser, as flag_bots(webdriver=)
+            # makes it in the nightly. Kept as its own set, because the
+            # session's other beacons can be in other files; day_summary
+            # takes these sessions out of every count.
+            days.setdefault(when.date().isoformat(), {"visits": set(), "copies": set(), "github": set()}) \
+                .setdefault("wd", set()).add(sid)
+            continue
         ua = row.get("cs(User-Agent)", "")
         # The per-hit name only; a datacenter IP alone is not a bot here
         # (see the module docstring).
         if classify(unquote(ua) if ua != "-" else "", row.get("c-ip"))[0]:
             continue
-        when = local_time(q, row["date"], row["time"])
         day = days.setdefault(when.date().isoformat(), {"visits": set(), "copies": set(), "github": set()})
         hour = f"{when.hour:02d}"
         sel = q.get("sel", "")
@@ -210,15 +224,22 @@ def process(bucket: str, key: str, force: bool = False, only_days=None) -> str:
     return "counted " + ", ".join(f"{d}: {len(s['visits'])} visits" for d, s in sorted(days.items())) if days else "no people in it"
 
 
-def day_summary(item: dict) -> dict:
+def day_summary(item: dict, webdriver=frozenset()) -> dict:
     """A day row as the board reads it: the counts, and hours as 24
-    [visits, copies, github] triples, midnight first."""
+    [visits, copies, github] triples, midnight first. The sessions in
+    webdriver (the wd sets of the days published) and in the row's own wd
+    set are no visit, copy or GitHub click."""
+    drop = set(webdriver) | set(item.get("wd", ()))
+
+    def n(key: str) -> int:
+        return len(set(item.get(key, ())) - drop)
+
     return {
-        "visits": len(item.get("visits", ())),
-        "copies": len(item.get("copies", ())),
-        "github": len(item.get("github", ())),
+        "visits": n("visits"),
+        "copies": n("copies"),
+        "github": n("github"),
         "files": int(item.get("files", 0)),
-        "hours": [[len(item.get(k + h, ())) for k in ("v", "c", "g")] for h in HOURS],
+        "hours": [[n(k + h) for k in ("v", "c", "g")] for h in HOURS],
     }
 
 
@@ -230,9 +251,12 @@ def publish() -> dict:
     table = _table()
     today = dt.datetime.now(ZoneInfo(TZ_NAME)).date()
     out = {"site": SITE, "updated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "days": {}}
-    for day in (today - dt.timedelta(days=1), today):
-        item = table.get_item(Key={"pk": f"{SITE}#{day.isoformat()}"}).get("Item", {})
-        out["days"][day.isoformat()] = day_summary(item)
+    items = {day.isoformat(): table.get_item(Key={"pk": f"{SITE}#{day.isoformat()}"}).get("Item", {})
+             for day in (today - dt.timedelta(days=1), today)}
+    # A session that runs past midnight has its wd=1 in one day's row only.
+    webdriver = set().union(*(item.get("wd", ()) for item in items.values()))
+    for day, item in items.items():
+        out["days"][day] = day_summary(item, webdriver)
     boto3.client("s3").put_object(
         Bucket=os.environ["SITE_BUCKET"], Key=LIVE_KEY, Body=json.dumps(out).encode(),
         ContentType="application/json", CacheControl="public, max-age=60",

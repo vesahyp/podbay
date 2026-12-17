@@ -150,6 +150,37 @@ def test_day_summary_has_24_hour_triples():
     assert mod.day_summary({})["hours"] == [[0, 0, 0]] * 24
 
 
+def test_a_webdriver_session_is_no_visit():
+    """wd=1 on session_start (clavesa v2.34.3's tracker) makes the whole
+    session a headless browser, as flag_bots(webdriver=) does in the
+    nightly: its id goes into the wd set, and day_summary takes it out of
+    every count, also when its other beacons came in another file or on
+    the other day."""
+    mod = _load()
+    noon = 1792317600000  # 13:00 Helsinki
+    first_file = mod.count([
+        FIELDS,
+        _line("10:00:00", UA, _q("session_start", "pw", noon, wd="1")),
+        _line("10:00:01", UA, _q("pageview", "pw", noon + 1000)),
+        _line("10:00:02", UA, _q("pageview", "p1", noon + 2000)),
+        _line("10:00:03", UA, _q("session_start", "p1", noon + 3000)),
+    ])["2026-10-18"]
+    assert first_file["wd"] == {"pw"}
+    later_file = mod.count([
+        FIELDS,
+        _line("10:05:00", UA, _q("click", "pw", noon + 300000, sel="install-copy")),
+    ])["2026-10-18"]
+    assert "wd" not in later_file and later_file["copies"] == {"pw"}
+    # The row holds the union of both files, as DynamoDB's ADD makes it.
+    row = {k: first_file.get(k, set()) | later_file.get(k, set()) for k in set(first_file) | set(later_file)}
+    out = mod.day_summary(row)
+    assert out["visits"] == 1 and out["copies"] == 0
+    assert out["hours"][13] == [1, 0, 0]
+    # Past midnight: the wd set of the other day is passed in.
+    assert mod.day_summary({"visits": {"pw", "p2"}, "v00": {"pw"}}, {"pw"})["visits"] == 1
+    assert mod.day_summary({"visits": {"pw", "p2"}, "v00": {"pw"}}, {"pw"})["hours"][0] == [0, 0, 0]
+
+
 def test_log_clock_is_the_fallback_for_a_bad_beacon_clock():
     mod = _load()
     lines = [FIELDS, _line("22:30:00", UA, _q("pageview", "s9", "nope"))]
