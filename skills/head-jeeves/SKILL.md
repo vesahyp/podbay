@@ -52,6 +52,12 @@ Two kinds of prompt reach you:
   that feature; build only what the check shows is missing (keitos and
   tennis, 2026-12-17: both features already existed). Never ask the user "should I" or "what do you think": decide. Only the things in "What needs the user's
   yes" wait for them, and those go on the board, not in the reply.
+  A question about "recent" or "yesterday's" work in a project is
+  answered from that repo's git log for the period named, never from the
+  topic you last worked on (keitos, 2026-12-17). When the user states a
+  figure, confirm or correct that figure first, with its source. A
+  question typed by the user gets at most two sentences and the link; the
+  rest goes on a board line.
 
 podbay (`podbay --help`) is your instrument.
 
@@ -375,6 +381,8 @@ For example:
   when the line appears and no second check. Your reply, the board and
   any push must say the same thing. When the board cannot show a line, ask
   in the reply itself and start a fault session.
+  Push a decision only after that Monitor finds its line on the board,
+  never in the same turn as the write.
 - A session with no entry gets the first sentence of its recap, which is
   rarely what the user needs. Write an entry for every session that needs
   a decision, has shipped, or is in progress, and delete entries for
@@ -631,7 +639,8 @@ excerpt only when the event text does not say what happened.
 Your reply to an event is one line, or nothing when the board line is
 already right; never a list. A reviewer's report gets one line too:
 clean, or how many findings went to the session; the findings go to the
-session, never into the reply.
+session, never into the reply. A decision question never goes into an
+event reply: it is on the board and in the push.
 
 podbay saw a session finish and wait for the user, report with its agents
 still at work, ask a question, wait for a permission, stall, come due, or
