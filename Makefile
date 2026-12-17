@@ -173,7 +173,7 @@ live-logs:
 # The Lambda's own code over the log files again, from this machine, for
 # the days named (default today and yesterday). Run it after a change to
 # the row shape, so the board is not empty until tomorrow.
-live-backfill: | infra/.terraform
+live-backfill: live-build | infra/.terraform
 	@AWS_PROFILE=$(PROFILE) TABLE=$$($(TF) output -raw live_table) SITE_BUCKET=$$($(TF) output -raw bucket_name) \
 	  LOGS_BUCKET=$$($(TF) output -raw logs_bucket_name) \
 	  $(PODBAY) --with boto3 --with crawlerdetect==0.4.3 --with tzdata python scripts/live_backfill.py $(DAYS)

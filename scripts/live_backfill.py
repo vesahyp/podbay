@@ -30,11 +30,18 @@ from zoneinfo import ZoneInfo
 
 import boto3
 
-HANDLER = Path(__file__).resolve().parent.parent / "analytics" / "live" / "handler.py"
+REPO = Path(__file__).resolve().parent.parent
+HANDLER = REPO / "analytics" / "live" / "handler.py"
+# The Lambda's own copy of clavesa_bots, checked against the pin by
+# make live-build (a prerequisite of make live-backfill).
+BUILD = REPO / "infra" / ".build" / "live"
 STAMP = re.compile(r"\.(\d{4}-\d{2}-\d{2})-(\d{2})\.[0-9a-f]+\.gz$")
 
 
 def load_handler():
+    if not (BUILD / "clavesa_bots.py").is_file():
+        sys.exit(f"no clavesa_bots.py in {BUILD}: run make live-build")
+    sys.path.insert(0, str(BUILD))
     spec = importlib.util.spec_from_file_location("live_handler", HANDLER)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
