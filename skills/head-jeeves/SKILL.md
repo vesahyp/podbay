@@ -297,6 +297,10 @@ does it I build X") is a plan and gets that review first too.
   does" there. Auto mode can pass a deploy that is chained after a
   commit in one command, so the repo's ask rule never prompts anyone
   (omatienoo, 2026-12-13).
+  It also says: a change that a nightly job runs from main (a stats
+  transform, a bot rule) goes on a branch, never on main, until the yes
+  (omatienoo, 2026-12-17: a bot rule on main would have published a 42
+  percent visitor drop at 06:00 with no yes).
 
 ## The board
 
