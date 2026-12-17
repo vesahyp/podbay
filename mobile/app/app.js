@@ -1097,11 +1097,17 @@
       $("#main").innerHTML = '<p class="err">Something broke while drawing this screen. Reload the app.</p>';
     }
   }
-  function go(route, arg) {
+  // tab, send and reply-open are the app's interaction events: clavesa's
+  // flag_bots counts them as a person's input (INTERACTION_EVENTS in the
+  // mobile transform). They go out only when the click that caused them was
+  // trusted (ev.isTrusted), as clavesa's tracker does for click and scroll,
+  // so a script's el.click() cannot make a session a person. The click
+  // itself still works.
+  function go(route, arg, person) {
     app.route = route; app.arg = arg || "";
     var hash = "#" + route + (arg ? "/" + arg : "");
     if (location.hash !== hash) history.replaceState(null, "", hash);
-    track("tab", { name: route });
+    if (person) track("tab", { name: route });
     app.stick = route === "thread";
     window.scrollTo(0, 0);
     render();
@@ -1136,7 +1142,7 @@
     var el = $("#sheet-err");
     if (el) { el.textContent = text; el.hidden = !text; }
   }
-  function send() {
+  function send(person) {
     var sh = app.sheet;
     if (!sh || sh.kind !== "reply") return;
     var text = ($("#text").value || "").trim();
@@ -1149,8 +1155,8 @@
     first.then(function () {
       return api("POST", "messages", { line: line, text: text, key: sh.key || (sh.key = key()) });
     }).then(function () {
-      track("send", { kind: line.split(":")[0] === "new-session" ? "new-session" : line.split(":")[0] === "nightly" ? "nightly" : line === "machine" ? "machine" : "board" });
-      if (sh.line === "new-session:") { app.sheet = null; loadMessages(); go("thread"); return; }
+      if (person) track("send", { kind: line.split(":")[0] === "new-session" ? "new-session" : line.split(":")[0] === "nightly" ? "nightly" : line === "machine" ? "machine" : "board" });
+      if (sh.line === "new-session:") { app.sheet = null; loadMessages(); go("thread", "", person); return; }
       // A reply to a line stays with the line: the sheet stays open and
       // shows it under the earlier ones, with its state.
       if ($("#text")) $("#text").value = "";
@@ -1168,7 +1174,7 @@
     var el = $("#chat-err");
     if (el) { el.textContent = text; el.hidden = !text; }
   }
-  function sendChat() {
+  function sendChat(person) {
     var box = $("#chat"), text = ((box && box.value) || "").trim();
     if (!text) { chatError("Write something first."); return; }
     var btn = document.querySelector("[data-chat-send]");
@@ -1178,7 +1184,7 @@
     first.then(function () {
       return api("POST", "messages", { line: CHAT_LINE, text: text, key: app.chatKey });
     }).then(function () {
-      track("send", { kind: "chat" });
+      if (person) track("send", { kind: "chat" });
       app.chatKey = null;
       app.draft = "";
       box.value = "";
@@ -1197,14 +1203,14 @@
   // Tested: a message that says only "Tested" on a shipped line. The Mac
   // marks the line tested in headlines.json and does not type it to Head
   // Jeeves. The card leaves at once; the next board upload drops it for good.
-  function markTested(btn) {
+  function markTested(btn, person) {
     var id = btn.dataset.tested;
     btn.disabled = true;
     var first = canSend() ? Promise.resolve() : checkPasskey();
     first.then(function () {
       return api("POST", "messages", { line: id, text: "Tested", key: key() });
     }).then(function () {
-      track("send", { kind: "tested" });
+      if (person) track("send", { kind: "tested" });
       app.tested[id] = true;
       render();
     }).catch(function (e) {
@@ -1258,20 +1264,20 @@
     }
     var t = ev.target.closest("button");
     if (!t) return;
-    if (t.dataset.tab) { app.sheet = null; go(t.dataset.tab); if (t.dataset.tab === "thread") loadMessages(); return; }
+    if (t.dataset.tab) { app.sheet = null; go(t.dataset.tab, "", ev.isTrusted); if (t.dataset.tab === "thread") loadMessages(); return; }
     if (t.dataset.close) { closeSheet(); return; }
-    if (t.dataset.tested) { markTested(t); return; }
+    if (t.dataset.tested) { markTested(t, ev.isTrusted); return; }
     if (t.dataset.reply) {
       app.sheet = { kind: "reply", line: t.dataset.reply, prefill: t.dataset.prefill || "", option: t.dataset.option || "" };
       history.replaceState(null, "", "#line/" + encodeURIComponent(t.dataset.reply));
-      track("reply-open", { kind: t.dataset.option ? "option" : t.dataset.prefill ? "prefill" : "reply" });
+      if (ev.isTrusted) track("reply-open", { kind: t.dataset.option ? "option" : t.dataset.prefill ? "prefill" : "reply" });
       loadMe().then(render);
       render();
       return;
     }
     if (t.dataset.openLine) {
       app.sheet = { kind: "reply", line: t.dataset.openLine, prefill: "", option: "" };
-      track("reply-open", { kind: "chat" });
+      if (ev.isTrusted) track("reply-open", { kind: "chat" });
       loadMe().then(render);
       render();
       return;
@@ -1279,8 +1285,8 @@
     if (t.dataset.pick) { $("#text").value = t.dataset.pick; document.querySelectorAll("[data-pick]").forEach(function (b) { b.classList.toggle("on", b === t); }); return; }
     if (t.dataset.newSession) { app.sheet = { kind: "reply", line: "new-session:" }; loadMe().then(render); render(); return; }
     if (t.dataset.cell) { var p = t.dataset.cell.split("|"); app.sheet = { kind: "log", label: p[0], day: p[1] }; history.replaceState(null, "", "#nightly/" + p[0] + "/" + p[1]); track("log-open", {}); render(); return; }
-    if (t.dataset.send) { send(); return; }
-    if (t.dataset.chatSend) { sendChat(); return; }
+    if (t.dataset.send) { send(ev.isTrusted); return; }
+    if (t.dataset.chatSend) { sendChat(ev.isTrusted); return; }
     if (t.dataset.addPasskey) {
       t.disabled = true;
       addPasskey().then(function () { render(); }, function (e) { t.disabled = false; sheetError(e && e.name === "NotAllowedError" ? "The passkey was not added." : (e.message || "Could not add the passkey.")); });
@@ -1288,9 +1294,9 @@
     }
     if (t.dataset.again) { sendAgain(t.dataset.again); return; }
     if (t.dataset.push) { turnOnPush(); return; }
-    if (t.dataset.stats) { app.sheet = null; go("stats"); loadStats(); return; }
-    if (t.dataset.costs) { app.sheet = null; go("costs"); return; }
-    if (t.dataset.releases) { app.sheet = null; go("releases"); return; }
+    if (t.dataset.stats) { app.sheet = null; go("stats", "", ev.isTrusted); loadStats(); return; }
+    if (t.dataset.costs) { app.sheet = null; go("costs", "", ev.isTrusted); return; }
+    if (t.dataset.releases) { app.sheet = null; go("releases", "", ev.isTrusted); return; }
     if (t.dataset.cacct) { var ca = costsPrefs(); ca.acct = t.dataset.cacct; ca.sel = -1; saveCosts(); track("costs-account", { n: [].indexOf.call(t.parentNode.children, t) }); render(); return; }
     if (t.dataset.crange) { var cr = costsPrefs(); cr.range = Number(t.dataset.crange); cr.sel = -1; saveCosts(); track("costs-range", { days: cr.range }); render(); return; }
     if (t.dataset.csvc) { var cs = costsPrefs(); if (cs.hidden[t.dataset.csvc]) delete cs.hidden[t.dataset.csvc]; else cs.hidden[t.dataset.csvc] = 1; saveCosts(); track("costs-service", { on: cs.hidden[t.dataset.csvc] ? 0 : 1 }); render(); return; }

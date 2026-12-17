@@ -282,7 +282,10 @@ podbay config notify-command "&lt;script&gt;"</code></pre>
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text()).then(done, done);
         else done();
       });
-      document.addEventListener("copy", function () {
+      // copy is an interaction event in the pipeline (INTERACTION_EVENTS),
+      // so a script-made copy event must not count as a person.
+      document.addEventListener("copy", function (ev) {
+        if (!ev.isTrusted) return;
         var sel = window.getSelection && window.getSelection();
         if (sel && !sel.isCollapsed && cmd.contains(sel.anchorNode)) track("copy", { sel: "install-code" });
       });

@@ -126,8 +126,22 @@ async def main() -> int:
         check("header: the snapshot's age", "ago" in fresh, fresh)
         await shot(page, "mobile-app-1-board.png", full=True)
 
+        # tab is an interaction event (a person was here): a script's
+        # el.click() still changes the screen but sends no tab beacon; the
+        # real click below sends one.
+        tabs_before = sum("e=tab" in b for b in beacons)
+        await page.evaluate("document.querySelector('button[data-tab=nightly]').click()")
+        await page.wait_for_function("location.hash === '#nightly'")
+        await page.wait_for_timeout(1500)
+        check("tracker: a script's click opens the tab", await page.evaluate("location.hash") == "#nightly")
+        check("tracker: a script's click sends no tab event", sum("e=tab" in b for b in beacons) == tabs_before,
+              [b for b in beacons if "e=tab" in b][-2:])
+
         await page.locator("button[data-tab=machine]").click()
         await page.wait_for_selector("text=CPU load")
+        await page.wait_for_timeout(1500)
+        check("tracker: a person's click sends the tab event", sum("e=tab" in b for b in beacons) > tabs_before,
+              [b for b in beacons if "e=tab" in b][-2:])
         charts = await page.locator(".chartcard svg polyline").count()
         check("machine: three 24 hour charts", charts == 3, charts)
         check("machine: the account bars have widths", await page.locator(".bar b[style*=width]").count() > 0)
