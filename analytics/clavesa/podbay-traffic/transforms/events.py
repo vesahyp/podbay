@@ -194,6 +194,10 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
     # Only beacons and page requests go in: the rows left out have no
     # session, so no verdict changes, and the session window shuffles less.
     # A page request is kept as a crawl only when flag_bots names a bot.
+    # viewport and webdriver come from session_start (clavesa v2.34.3): a
+    # datacenter session with a headless driver's window is a bot, and a
+    # browser that reports navigator.webdriver (wd=1) makes its whole
+    # session a headless browser, from any IP.
     logs = (
         inputs["logs"]
         .where(beacon | page)
@@ -201,6 +205,10 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
         .withColumn("q", F.when(beacon, parse_udf(F.col("_c11"))))
         .withColumn("sid", F.when(F.col("q")["sid"] != "", F.col("q")["sid"]))
         .withColumn("e", F.when(F.col("_c7") == "/t.gif", F.col("q")["e"]).otherwise(F.lit("crawl")))
+        .withColumn("viewport", F.expr(
+            "CASE WHEN q['e'] = 'session_start' AND nullif(q['vw'], '') IS NOT NULL "
+            "AND nullif(q['vh'], '') IS NOT NULL THEN concat(q['vw'], 'x', q['vh']) END"))
+        .withColumn("webdriver", F.expr("nullif(q['wd'], '')"))
     )
     hits = (
         flag_bots(
@@ -211,6 +219,8 @@ def transform(spark, inputs: dict[str, DataFrame]) -> dict[str, DataFrame]:
             event="e",
             extra_tokens=(),
             interaction_events=INTERACTION_EVENTS,
+            viewport="viewport",
+            webdriver="webdriver",
         )
         .where(beacon | crawl)
         .withColumn("site", F.lit("podbay"))
