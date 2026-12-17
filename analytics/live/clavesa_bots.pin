@@ -1,7 +1,7 @@
 {
-  "version": "v2.34.2",
+  "version": "v2.34.3",
   "files": {
-    "clavesa_bots.py": "b385d2b0ef0cc7cecbc2099b9142c23acec11e946a19a2cc6a263aaea0f8b0e3",
+    "clavesa_bots.py": "faf4d56a8e911822b2239ba9ee717ff63ecacbf8937fc5f2092eb2ac614535da",
     "clavesa_bots_ranges_v4.txt": "c40e86366f7865063ce037f2d718d45e32a12e4d3aef12f1b8bed4177364ac22"
   }
 }
