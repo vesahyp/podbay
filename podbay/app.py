@@ -46,6 +46,7 @@ from . import mood
 from . import reviewer
 from . import iterm as iterm_mod
 from . import machine as machine_mod
+from . import macsteps
 from .accounts import REMOVED_LABELS, Account, by_label, removed_message, credential_logged_out, discover, logged_in, logged_out_labels, login_deadline, login_deadlines, login_stamp, read_credential
 from . import autoresume
 from . import logins as logins_mod
@@ -1381,6 +1382,7 @@ class PodbayApp(App):
             self.call_from_thread(self._refresh_board_screen)
             self._tell_stale_lines(state)
             self._tell_overdue_orders()
+            self._show_mac_steps()
             if self._mobile_uploader is not None and self._mobile_uploader.tick(state):
                 log.debug("mobile snapshot uploaded")
         except Exception:  # noqa: BLE001 -- the phone's view must never take the TUI down
@@ -1423,6 +1425,26 @@ class PodbayApp(App):
                 keep[order["key"]]["told"] = True
         if keep != told:
             board.save_orders_told(keep)
+
+    def _show_mac_steps(self) -> None:
+        """Show the open Mac steps once, when the Mac is next in use: a
+        toast in the screen and a macOS notification (macsteps.py)."""
+        if self._quitting:
+            return
+        headlines, err = board.load_headlines()
+        if err is not None:
+            return
+        steps = macsteps.pending(headlines)
+        shown = macsteps.load_shown()
+        if not steps and not shown:
+            return
+        new, keep = macsteps.to_show(steps, shown, macsteps.idle_seconds() if steps else None)
+        if new:
+            text = voice.mac_steps([t for _, t in new])
+            self.call_from_thread(self.notify, text, title=voice.MAC_STEPS_TITLE, timeout=120)
+            macsteps.mac_notification(voice.MAC_STEPS_TITLE, text)
+        if keep != shown:
+            macsteps.save_shown(keep)
 
     def _refresh_board_screen(self) -> None:
         for screen in self.screen_stack:
@@ -2970,6 +2992,9 @@ def cmd_notify(text: str, url: str | None = None) -> int:
     configured notify command, with the board's URL as the link unless
     `url` says otherwise ("" for none). One line out; exit 1 when nothing was sent,
     never a traceback."""
+    if macsteps.is_mac_step(text):
+        print(voice.notify_mac_step(), file=sys.stderr)
+        return 1
     sent, reason = notify_mod.send(text, url=url)
     if sent:
         print(voice.notify_sent())

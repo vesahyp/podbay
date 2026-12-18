@@ -537,6 +537,19 @@ def notify_failed(reason: str) -> str:
     return f"not sent: {reason}"
 
 
+def notify_mac_step() -> str:
+    return ("not sent: a step at the Mac is never pushed. It stays on the board, and podbay shows it "
+            "when the Mac is next in use")
+
+
+MAC_STEPS_TITLE = "Waiting for you at the Mac"
+
+
+def mac_steps(texts: list[str]) -> str:
+    """The Mac steps, shown once when the Mac is next in use (macsteps.py)."""
+    return " · ".join(text.removeprefix("At the Mac:").strip() for text in texts)
+
+
 # ---- machine health and overload -------------------------------------------------
 
 

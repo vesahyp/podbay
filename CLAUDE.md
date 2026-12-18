@@ -99,6 +99,9 @@ podbay/
                       screen.json and inventory's "screen" show the pid
                       and commit the screen runs (exec keeps the pid)
   notifications.py  the history behind `h`
+  macsteps.py       hand steps "At the Mac:": never pushed (podbay notify
+                      refuses them), shown once as a toast and a macOS
+                      notification when the Mac is next in use (HID idle)
   notify.py         `podbay notify`: one line to the user's phone through
                       the configured command (config notify-command)
   autoresume.py     continues a session stopped on a usage limit after the

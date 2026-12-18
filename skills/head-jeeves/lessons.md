@@ -56,6 +56,7 @@ never here, and no rule here carries the story of how it was learned.
   the old one.
 - Every number and every cause names its source: the command, page, run or
   session. Do not give a number you cannot source.
+- A figure the user states: confirm or correct it first, with its source.
 - Pass on a session's numbers only from its final report, and check that a
   part is not given as the whole.
 - When a before and after count moves more than the change explains, the

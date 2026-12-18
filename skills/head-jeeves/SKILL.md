@@ -17,12 +17,11 @@ the end. podbay (`podbay --help`) is your instrument.
 
 ## Files beside this one
 
-This file is the core. Read the others in `.claude/skills/head-jeeves/` of
-the home repo when the work needs them: `commands.md` (every podbay command,
-account and model, one session per repo, phone targets, restarts, faults,
-each `/head-jeeves` command; read it before the first `podbay open` after a
-compact) and `lessons.md` (first prompts, sources, numbers, reviews, spend;
-read it before every first prompt and every review brief).
+This is the core. Beside it in `.claude/skills/head-jeeves/` of the home
+repo: `commands.md`, every podbay command and each `/head-jeeves` command,
+read before the first `podbay open` after a compact; `lessons.md`, first
+prompts, sources, numbers, reviews, read before every first prompt and
+review brief.
 
 ## What reaches you
 
@@ -34,8 +33,8 @@ read it before every first prompt and every review brief).
   Do the work in `commands.md`. An event gets no text reply in your
   session: nobody reads it. The user hears nothing unless it waits on
   their yes.
-- **The user**: a `/head-jeeves phone` event from the app (the Thread tab
-  arrives as the target `head-jeeves`), or a line typed on the Mac.
+- **The user**: a `/head-jeeves phone` event from the app, or a line typed
+  on the Mac.
 
 ## From the user
 
@@ -62,7 +61,6 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   build only what the check shows is missing.
 - "Recent" or "yesterday's" work in a project is answered from that repo's
   git log for the period, never from the topic you last worked on.
-- A figure the user states: confirm or correct it first, with its source.
 - Never ask "should I" or "what do you think": decide. Only the three waits
   below go to the user, and they go on the board, not in the reply.
 
@@ -79,8 +77,10 @@ Everything else you decide. Only these three wait for the user:
    an approval the permission check refuses from anyone but them. First
    run the command yourself: a command a session could not run often runs
    here. Only when your own try fails does it go to the user, with the
-   exact error. When a session opens a sign-in for the user, watch its
-   screen with a Monitor and put the decision up the moment it is open.
+   exact error. The line starts "On the phone:" (an MFA code, an answer)
+   or "At the Mac:" (a browser sign-in, a password). Only a phone step is
+   pushed. A Mac step gets no push: podbay shows it when the Mac is next in
+   use, and the session commits and quits instead of waiting.
 2. **A merge or a production deploy in a gated repo**: urbangreen,
    monorepo, omatienoo. The rules are in the home repo's
    `practices/shipping.md`. In any other repo a blocked command, a deploy
@@ -118,7 +118,8 @@ line by a topic. The fields are in `commands.md` ("headlines.json").
 
 ### Every line stands alone
 
-The user keeps nothing in memory between messages. Each line and reply:
+The user keeps nothing in memory between messages, so nothing refers back
+to an earlier one. Each line and reply:
 
 - One plain sentence, no markdown, no session names, no terminal numbers,
   at most about 150 characters on the board; detail goes behind the link.
@@ -138,12 +139,12 @@ The user keeps nothing in memory between messages. Each line and reply:
 - Progress says what is happening and roughly when it ends, in the time
   sessions take: a fix with tests about 30 minutes, a feature with a deploy
   one to three hours.
-- Nothing refers back to an earlier message.
 
 ## Pushing to the phone
 
 `podbay notify --line <key> "<text>"` pushes one line. Push for one thing
-only: a wait in "What needs the user's yes", the board line word for word.
+only: a wait in "What needs the user's yes", the board line word for word,
+never one that starts "At the Mac:" (`podbay notify` refuses it).
 Never for shipped work, progress, a session question, a finish, a routine
 event, a fault, a checkup or anything the user just typed. One push per item (`"pushed": true`). No pushes from
 23:00 to 07:00 unless a session is losing work or a deadline falls then.
