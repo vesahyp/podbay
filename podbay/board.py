@@ -336,6 +336,68 @@ def stale_to_tell(stale: list[dict], told: dict[str, str], fresh_since: dict[str
     return new, keep
 
 
+# An open order of the user's: `order:<slug>` in headlines.json, kind
+# "order", with `text` (the user's words), `check` (what proves it done)
+# and `at` (when it was given). The board never shows it, like a queue:
+# entry (its kind is not in KINDS). Head Jeeves deletes it once the check
+# has passed. One that stays open over ORDER_OPEN_LIMIT is sent to him as
+# one event (overdue_orders), so an order a session could not carry out
+# does not end there.
+ORDER_KIND = "order"
+ORDER_PREFIX = "order:"
+ORDER_OPEN_LIMIT = timedelta(hours=24)
+# {order key: {"seen": ISO time podbay first saw it, "told": bool}}
+ORDERS_TOLD_PATH = STATE_DIR / "orders-told.json"
+
+
+def _stamp(value: object) -> datetime | None:
+    try:
+        stamp = datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
+    return stamp.replace(tzinfo=None) if stamp.tzinfo is None else stamp.astimezone().replace(tzinfo=None)
+
+
+def overdue_orders(headlines: dict[str, dict], told: dict[str, dict], now: datetime | None = None
+                   ) -> tuple[list[dict], dict[str, dict]]:
+    """The open orders that have passed ORDER_OPEN_LIMIT and Head Jeeves has
+    not heard about yet, each {key, text, check, hours}, and what `told`
+    becomes. An order's age runs from its `at`, or from when podbay first
+    saw it when `at` is missing or unreadable. An order deleted from the
+    file drops out of `told`, so the same key given again later is new."""
+    now = now or datetime.now()
+    keep: dict[str, dict] = {}
+    due: list[dict] = []
+    for key, entry in headlines.items():
+        if not key.startswith(ORDER_PREFIX) and entry.get("kind") != ORDER_KIND:
+            continue
+        mark = dict(told.get(key) or {})
+        mark.setdefault("seen", now.isoformat(timespec="seconds"))
+        since = _stamp(entry.get("at")) or _stamp(mark["seen"]) or now
+        if not mark.get("told") and now - since > ORDER_OPEN_LIMIT:
+            due.append({"key": key, "text": clean_line(entry.get("text"), 2 * LINE_CHARS),
+                        "check": clean_line(str(entry.get("check") or ""), 2 * LINE_CHARS),
+                        "hours": int((now - since).total_seconds() // 3600)})
+        keep[key] = mark
+    return due, keep
+
+
+def load_orders_told(path: Path | None = None) -> dict[str, dict]:
+    try:
+        data = json.loads((path or ORDERS_TOLD_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {str(k): v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+
+def save_orders_told(told: dict[str, dict], path: Path | None = None) -> None:
+    path = path or ORDERS_TOLD_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(told, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
 def load_told(path: Path | None = None) -> dict[str, str]:
     try:
         data = json.loads((path or STALE_TOLD_PATH).read_text(encoding="utf-8"))

@@ -1380,6 +1380,7 @@ class PodbayApp(App):
             write_snapshot(state, SNAPSHOT_PATH)
             self.call_from_thread(self._refresh_board_screen)
             self._tell_stale_lines(state)
+            self._tell_overdue_orders()
             if self._mobile_uploader is not None and self._mobile_uploader.tick(state):
                 log.debug("mobile snapshot uploaded")
         except Exception:  # noqa: BLE001 -- the phone's view must never take the TUI down
@@ -1405,6 +1406,23 @@ class PodbayApp(App):
                 keep[line["key"]] = line["why"]
         if keep != told:
             board.save_told(keep)
+
+    def _tell_overdue_orders(self) -> None:
+        """One event to Head Jeeves for each open order of the user's that
+        has passed board.ORDER_OPEN_LIMIT, once per order, across restarts."""
+        if not self._head_jeeves or self._quitting:
+            return
+        headlines, err = board.load_headlines()
+        if err is not None:
+            return  # an unreadable file is not an empty one: keep what was told
+        told = board.load_orders_told()
+        due, keep = board.overdue_orders(headlines, told)
+        for order in due:
+            if self.call_from_thread(self._send_to_head_jeeves,
+                                     voice.head_jeeves_event(order["key"], voice.hal_order_overdue(order))):
+                keep[order["key"]]["told"] = True
+        if keep != told:
+            board.save_orders_told(keep)
 
     def _refresh_board_screen(self) -> None:
         for screen in self.screen_stack:

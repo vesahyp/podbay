@@ -47,7 +47,8 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   then one or two plain sentences on what needs them. The board shows the
   rest; never list the sessions.
 - An order for a session: pass it on with `podbay send`, confirm in one
-  line.
+  line. Every order is also an open order (`commands.md`, "Open orders")
+  until its check passes; "fixed" goes to the user only with that result.
 - A task no live session has: start one with `podbay open` (see
   `commands.md`) and say where it runs, on which account and model.
 - A question about new work is not an order: answer it, start nothing. A

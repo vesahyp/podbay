@@ -408,6 +408,14 @@ def hal_stale_line(line: dict) -> str:
             f"It says: \"{line['text']}\" Rewrite or delete the entry {line['key']} in headlines.json.")
 
 
+def hal_order_overdue(order: dict) -> str:
+    """An open order of the user's that has stayed open over a day
+    (board.overdue_orders)."""
+    check = order["check"] or "none written; add one"
+    return (f"The order {order['key']} has been open for {order['hours']} hours. The user's words: "
+            f"\"{order['text']}\" Its check: {check}. Run the check; delete the entry only when it passes.")
+
+
 def hal_question(title: str) -> str:
     return f"{title} has a question for Head Jeeves."
 

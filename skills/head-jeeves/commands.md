@@ -88,6 +88,18 @@ When a session for that repo finishes, start the oldest held task and
 delete its entry. A fault waits its turn but always gets a new session. A
 worktree beside the repo (`<repo>-<branch>`) counts as a repo of its own.
 
+## Open orders
+
+Each order the user gives becomes an entry in `headlines.json` the moment
+you pass it on: `"order:<slug>": {"kind": "order", "text": "<the order as
+given>", "check": "<the command or look that proves it done>", "at":
+"<ISO time>"}`. The board never shows it. Delete it only after you ran
+the check, or saw a session's report of it, and it passed. A session that
+answers "cannot do this as written" does not close it: find another way or
+start another session. podbay sends one `/head-jeeves event order:<slug>`
+when an order stays open over 24 hours: run its check, then finish it or
+delete it.
+
 ## Messages from the phone app
 
 Every board line has a reply box. A message reaches you as
