@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 from datetime import datetime, timedelta
 
 from . import config
@@ -418,7 +419,7 @@ def hal_order_overdue(order: dict) -> str:
 
 def hal_incomplete_line(line: dict) -> str:
     """A decision or shipped entry the board leaves off: no was or now
-    (board.incomplete_lines)."""
+    (board.collect, held)."""
     return (f"The {line['kind']} line \"{line['text']}\" is off the board: it has no was or now. Add both to "
             f"the entry {line['key']} in headlines.json, one short sentence each: what it was before, what it is now.")
 
@@ -554,7 +555,7 @@ MAC_STEPS_TITLE = "Waiting for you at the Mac"
 
 def mac_steps(texts: list[str]) -> str:
     """The Mac steps, shown once when the Mac is next in use (macsteps.py)."""
-    return " · ".join(text.removeprefix("At the Mac:").strip() for text in texts)
+    return " · ".join(re.sub(r"(?i)^\s*at the mac:", "", text).strip() for text in texts)
 
 
 # ---- machine health and overload -------------------------------------------------

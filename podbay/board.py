@@ -59,7 +59,7 @@ STALE_TOLD_PATH = STATE_DIR / "stale-told.json"
 # A decision or shipped line says what changed: `was` (before) and `now`
 # (after), one short sentence each, shown under the line. An entry of
 # these kinds without both stays off the board, and Head Jeeves hears of
-# it once (incomplete_lines), so a vague line never reaches the user.
+# it once (collect's `held`), so a vague line never reaches the user.
 WAS_NOW_KINDS = ("decision", "shipped")
 # What the screen already told Head Jeeves about: [line key, ...].
 INCOMPLETE_TOLD_PATH = STATE_DIR / "incomplete-told.json"
@@ -141,11 +141,9 @@ def lacks_was_now(headline: dict) -> bool:
     return not all(isinstance(headline.get(f), str) and headline[f].strip() for f in ("was", "now"))
 
 
-def incomplete_lines(headlines: dict[str, dict]) -> list[dict]:
-    """Every entry the board leaves off for want of `was` or `now`, each
-    {key, kind, text}. A tested shipped entry is done and not listed."""
-    return [{"key": key, "kind": h["kind"], "text": clean_line(h["text"], 2 * LINE_CHARS)}
-            for key, h in headlines.items() if lacks_was_now(h) and not h.get("tested")]
+def _held(key: str, kind: str, headline: dict) -> dict:
+    """One line the board left off for want of `was` or `now`."""
+    return {"key": key, "kind": kind, "text": clean_line(headline.get("text"), 2 * LINE_CHARS)}
 
 
 def load_incomplete_told(path: Path | None = None) -> set[str]:
@@ -274,8 +272,6 @@ def _classify(session: dict, headline: dict | None, now: datetime) -> str | None
     state = session.get("state")
     if headline:
         kind = headline.get("kind")
-        if lacks_was_now(headline):
-            return None  # no was and now: off the board until Head Jeeves adds them
         if kind == "shipped" and headline.get("tested"):
             return None  # the user has tested it
         if kind == "decision" and state not in (NEEDS_YOU, STALLED, DUE):
@@ -466,7 +462,8 @@ def _options(headline: dict | None) -> list[str]:
     return [clean_line(str(o), 60) for o in raw if str(o).strip()][:4]
 
 
-def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dict] | None = None) -> dict[str, list[dict]]:
+def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dict] | None = None,
+            held: list[dict] | None = None) -> dict[str, list[dict]]:
     """The lines of the board by section (decision, shipped, finished,
     progress), each a dict with a stable `id`, `target`, `project`,
     `text`, `link`, `steps`, `when`, `options` and `asks` (its session
@@ -480,6 +477,14 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
     for s in sessions:
         headline = _headline(s, headlines)
         kind = _classify(s, headline, now)
+        if kind in WAS_NOW_KINDS and headline and lacks_was_now(headline):
+            # The line would show without saying what changed: the session
+            # shows as it would with no entry, and Head Jeeves is told.
+            if held is not None:
+                key = next(k for k in (s.get("session_id"), s.get("short_id")) if k and k in headlines)
+                held.append(_held(key, kind, headline))
+            headline = None
+            kind = _classify(s, None, now)
         if kind is None:
             continue
         item = {"id": s.get("session_id") or s.get("short_id") or s.get("name") or "", "session": s,
@@ -504,9 +509,11 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
     # A shipped line outlives its session until tested, for SHIPPED_DAYS at most.
     live = {s.get("session_id") for s in sessions} | {s.get("short_id") for s in sessions}
     for key, headline in headlines.items():
-        if lacks_was_now(headline):
-            continue
         if key not in live and headline.get("kind") == "decision" and headline.get("text"):
+            if lacks_was_now(headline):
+                if held is not None:
+                    held.append(_held(key, "decision", headline))
+                continue
             # A decision no live session owns (Head Jeeves' own, or an ended
             # session's) stays until Head Jeeves deletes the entry. Replies
             # and option buttons go to Head Jeeves.
@@ -523,6 +530,10 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
         if key in live or headline.get("kind") != "shipped" or not headline.get("repo") or headline.get("tested"):
             continue
         if _recent(headline.get("at"), now):
+            if lacks_was_now(headline):
+                if held is not None:
+                    held.append(_held(key, "shipped", headline))
+                continue
             found["shipped"].append({"id": f"shipped:{key}", "session": {}, "target": _ended_target(str(headline["repo"])),
                                      "project": str(headline["repo"]), "when": "", "options": [], "asks": False,
                                      "text": clean_line(headline["text"], 2 * LINE_CHARS),

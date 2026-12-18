@@ -1321,3 +1321,23 @@ def test_a_background_launch_far_before_the_tail_window_still_counts(tmp_path):
         fh.write(_line({"type": "queue-operation", "timestamp": "2026-12-16T17:00:00Z",
                         "content": "<task-notification>\n<task-id>bgate</task-id>\n</task-notification>"}) + "\n")
     assert scan_background_tasks(path)["bgate"]["ended"] is True
+
+
+def test_a_phone_message_to_head_jeeves_is_kept_as_typed(tmp_path):
+    # Claude Code stores /head-jeeves phone ... wrapped in command tags; the
+    # heat check on his own thread needs the text inside it.
+    from podbay.mood import head_jeeves_user_prompts
+    path = tmp_path / "hj.jsonl"
+    phone = ("<command-message>head-jeeves</command-message>\n<command-name>/head-jeeves</command-name>\n"
+             "<command-args>phone 0001 head-jeeves: ffs stop guessing</command-args>")
+    other = "<command-message>compact</command-message>\n<command-name>/compact</command-name>\n<command-args>x</command-args>"
+    records = [
+        {"type": "user", "timestamp": "2026-12-18T09:00:00.000Z", "message": {"role": "user", "content": phone}},
+        {"type": "user", "timestamp": "2026-12-18T09:01:00.000Z", "message": {"role": "user", "content": other}},
+        {"type": "user", "timestamp": "2026-12-18T09:02:00.000Z",
+         "message": {"role": "user", "content": "podbay event a: a has finished."}},
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+    t = tail_read_transcript(path)
+    assert t["user_prompts"] == ["/head-jeeves phone 0001 head-jeeves: ffs stop guessing", "podbay event a: a has finished."]
+    assert head_jeeves_user_prompts(t["user_prompts"]) == ["ffs stop guessing"]

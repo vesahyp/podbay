@@ -197,7 +197,10 @@ session finished, ended, or a board line went stale.
   headlines write. An ended session is gone from the inventory; its last
   words are in the event. When it finished, its `opened_by` is
   `head-jeeves` and nothing waits on the user, quit it with `/exit`. A
-  session gone whose line is already right: no change.
+  session gone whose line is already right: no change. Take the long path
+  when a review or a live check is still due (`lessons.md`): the review of
+  a shared tool release or a gated change, and opening the URL before a
+  shipped line.
 - **Stale line**: the event names a `headlines.json` entry its session no
   longer bears out. One inventory read, one write: rekey to the live
   session working on it, rewrite finished work as shipped, or delete it.
@@ -270,7 +273,9 @@ the record is `headlines.json`, `podbay inventory --json` and your files.
    wrong or slow, each durable lesson as a proposed edit with its place,
    and memories to merge, delete or fix.
 2. **File each lesson in one place**: how you work in this skill (a rule in
-   `SKILL.md`, `commands.md` or `lessons.md`, never a dated story); how the
+   `SKILL.md`, `commands.md` or `lessons.md`, never a dated story; `SKILL.md`
+   stays at or under 180 lines, `tests/test_skill.py`, so a new rule goes
+   to `commands.md` or `lessons.md` unless it is core); how the
    user works or a cross-repo practice in the home repo's `CLAUDE.md` or
    `practices/`; a fact about one project in that repo's `CLAUDE.md`
    through a session there; a fault in a fix session; anything else in a

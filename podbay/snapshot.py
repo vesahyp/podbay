@@ -89,10 +89,12 @@ def _quote(text: str | None) -> str:
 # --- board -------------------------------------------------------------------
 
 
-def board_part(payload: dict, now: datetime, headlines: dict[str, dict]) -> tuple[dict, dict, list[dict]]:
+def board_part(payload: dict, now: datetime, headlines: dict[str, dict]) -> tuple[dict, dict, list[dict], list[dict]]:
     """The board's sections for the app, the lines map entries for them,
-    and the stale Head Jeeves lines (board.stale_lines)."""
-    found = board.collect(payload, now, headlines)
+    the stale Head Jeeves lines (board.stale_lines), and the lines held off
+    for want of `was` and `now` (board.collect)."""
+    held: list[dict] = []
+    found = board.collect(payload, now, headlines, held)
     lines: dict[str, dict] = {}
     sections: dict[str, list[dict]] = {}
     for kind, items in found.items():
@@ -114,7 +116,7 @@ def board_part(payload: dict, now: datetime, headlines: dict[str, dict]) -> tupl
             })
             lines[line_id] = {"target": item["target"], "quote": _quote(item["text"])}
         sections[kind] = out
-    return sections, lines, board.stale_lines(found, payload, headlines)
+    return sections, lines, board.stale_lines(found, payload, headlines), held
 
 
 def sessions_part(payload: dict, sections: dict) -> list[dict]:
@@ -602,7 +604,7 @@ def build(
     now: datetime | None = None,
 ) -> dict:
     now = now or datetime.now()
-    sections, lines, stale = board_part(payload, now, headlines)
+    sections, lines, stale, held = board_part(payload, now, headlines)
     nightly, nightly_lines = nightly_part(crontab_text, cron_dir, now)
     lines.update(nightly_lines)
     lines["machine"] = {"target": "machine", "quote": "the Mac"}
@@ -620,7 +622,7 @@ def build(
         "v": VERSION,
         "generated_at": round(now.timestamp()),
         "mac": payload.get("mac") or "",
-        "board": {"sections": sections, "summary": summary, "stale": stale},
+        "board": {"sections": sections, "summary": summary, "stale": stale, "incomplete": held},
         "machine": machine_part(health, power, docker_up, agents, now.timestamp()),
         "sessions": sessions_part(payload, sections),
         "accounts": accounts_part(quota_payload),

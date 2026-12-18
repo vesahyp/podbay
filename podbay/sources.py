@@ -399,7 +399,7 @@ def _tail_read_transcript(path: Path, tail_bytes: int, include_sidechain: bool) 
                         result["resolved_tool_use_ids"].add(block["tool_use_id"])
             _note_limit_user_record(record, content, result)
             if not record.get("isMeta") and not _is_interrupt_record(record):
-                typed = _user_entry_text(content)
+                typed = _phone_command(_user_entry_text(content))
                 if typed and not typed.startswith("<"):  # a slash command or a notice is not a prompt
                     result["user_prompts"] = (result["user_prompts"] + [typed])[-USER_PROMPTS_KEPT:]
 
@@ -654,6 +654,20 @@ def _strip_wrapped_spans(text: str) -> str:
     text = _SYSTEM_REMINDER_RE.sub("", text)
     text = _TASK_NOTIFICATION_RE.sub("", text)
     return text
+
+
+# A message from the phone app reaches Head Jeeves as the slash command
+# `/head-jeeves phone ...`, which Claude Code stores wrapped in tags. Its
+# arguments carry the user's words, so the heat check on his thread
+# (mood.head_jeeves_user_prompts) needs them: it is rebuilt as typed.
+_PHONE_COMMAND_RE = re.compile(
+    r"^<command-message>head-jeeves</command-message>\s*<command-name>/head-jeeves</command-name>\s*"
+    r"<command-args>(phone .*?)</command-args>", re.DOTALL)
+
+
+def _phone_command(typed: str) -> str:
+    match = _PHONE_COMMAND_RE.match(typed)
+    return f"/head-jeeves {match.group(1)}" if match else typed
 
 
 def _user_entry_text(content) -> str:

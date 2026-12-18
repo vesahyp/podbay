@@ -316,7 +316,8 @@ REPLY_MAX_CHARS = 300
 _REPLY_MARKDOWN = (
     (re.compile(r"^\s*([-*+•]|\d+[.)])\s+\S", re.M), "a list"),
     (re.compile(r"•"), "a list"),
-    (re.compile(r"\*\*|__"), "bold"),
+    # __bold__ only as a word of its own: __init__.py and a__b are names.
+    (re.compile(r"\*\*|(?:^|(?<=\s))__(?=\S)[^\n]*?(?<=\S)__(?=\s|[,;:!?]|\.(?!\w)|$)", re.M), "bold"),
     (re.compile(r"(?<![\w*])\*(?=\S)[^*\n]+(?<=\S)\*(?![\w*])"), "italics"),
     (re.compile(r"^\s*#{1,6}\s", re.M), "a heading"),
     (re.compile(r"\[[^\]]+\]\([^)]+\)"), "a markdown link"),

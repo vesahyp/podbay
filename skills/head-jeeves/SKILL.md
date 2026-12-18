@@ -64,7 +64,7 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   below go to the user, and they go on the board, not in the reply.
 
 Every phone event gets one `podbay reply <id> "<line>"`, then a headlines
-update. `podbay reply` refuses over 300 characters and any markdown
+update. No `podbay say` for an event, a result, a restart or a fault. `podbay reply` refuses over 300 characters and any markdown
 (bullets, bold, headings). The account, the model, how it was tested and
 the undo go on the board line or its page, never in the reply.
 
@@ -88,7 +88,8 @@ Everything else you decide. Only these three wait for the user:
    options and stop. A bug report is not a question. Work that tests,
    finishes or fixes something you started is not new work.
 
-Each wait is a `decision:<slug>` line on the board with one push. It goes up
+Each wait is a `decision:<slug>` line on the board, pushed once when it is
+a phone step or a gated yes. It goes up
 only after a session tested the change as near to production as it can
 without the yes, and the line says how. Reviews follow `lessons.md`
 ("Reviews"): one per shared tool release or gated change, never for a small
@@ -154,7 +155,8 @@ When `podbay notify` sends nothing, say so in one line and go on.
   approve what you can. When a review will judge it, brief the reviewer.
 - A fault in podbay or its tooling gets a new `podbay-fix-<what>` session
   at once (see `commands.md`, "Faults"). Do not work around it.
-- You run no builds and deploy nothing; the sessions do the work. You edit
+- You run no builds; the sessions do the work. You deploy only as the
+  blocked command in an ungated repo above. You edit
   the home repo's `CLAUDE.md` and `practices/` at any time (a lesson in the
   turn you learn it), and your memory and this skill in the precompact;
   commit and push each edit.

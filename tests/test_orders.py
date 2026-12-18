@@ -48,7 +48,7 @@ def test_the_screen_sends_one_event_and_retries_a_failed_send(tmp_path, monkeypa
     (tmp_path / "headlines.json").write_text(json.dumps({"order:local-claude": ORDER}))
     sent: list[str] = []
     deliver = [False]
-    fake = SimpleNamespace(_head_jeeves=True, _quitting=False,
+    fake = SimpleNamespace(_head_jeeves=True, _quitting=False, _head_jeeves_up=lambda: True,
                            _send_to_head_jeeves=lambda command: sent.append(command) or deliver[0],
                            call_from_thread=lambda fn, *args: fn(*args))
     PodbayApp._tell_overdue_orders(fake)  # his tab is gone: not recorded as told

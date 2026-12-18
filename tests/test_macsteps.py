@@ -60,3 +60,7 @@ def test_the_screen_shows_the_list_once(tmp_path, monkeypatch):
     PodbayApp._show_mac_steps(fake)
     assert toasts == [("sign in to Google in the open Chrome window.", voice.MAC_STEPS_TITLE)]
     assert notes == ["sign in to Google in the open Chrome window."]
+
+
+def test_the_prefix_is_dropped_whatever_its_case():
+    assert voice.mac_steps(["at the MAC: sign in", "At the Mac: open Chrome"]) == "sign in · open Chrome"

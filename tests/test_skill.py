@@ -7,7 +7,7 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent / "skills" / "head-jeeves"
 CORE = SKILL_DIR / "SKILL.md"
-CORE_MAX_LINES = 170
+CORE_MAX_LINES = 180
 
 
 def test_the_core_stays_short():

@@ -244,3 +244,13 @@ def test_a_reply_that_guesses_is_held_until_rewritten(monkeypatch, capsys):
     assert app_mod.cmd_reply("1", "It is probably the cable.") == 3 and calls == []
     assert "guesses (probably)" in capsys.readouterr().err
     assert app_mod.cmd_reply("1", "It is probably the cable.", checked=True) == 0 and len(calls) == 1
+
+
+def test_double_underscores_in_a_name_are_no_bold_and_say_has_the_reply_limits(monkeypatch, capsys):
+    assert mobile.reply_problems("The fix is in podbay/__init__.py and https://x.example/c_d__e") == []
+    assert "bold" in mobile.reply_problems("It is __live__ now")[0]
+    from podbay import app as app_mod
+    calls = []
+    monkeypatch.setattr(app_mod.mobile_mod, "say", lambda *a: calls.append(a) or "1")
+    monkeypatch.setattr(app_mod.mobile_mod, "Store", lambda: None)
+    assert app_mod.cmd_say("- one\n- two") == 2 and calls == []

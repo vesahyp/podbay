@@ -1383,7 +1383,7 @@ class PodbayApp(App):
             self._tell_stale_lines(state)
             self._tell_overdue_orders()
             self._show_mac_steps()
-            self._tell_incomplete_lines()
+            self._tell_incomplete_lines(state)
             if self._mobile_uploader is not None and self._mobile_uploader.tick(state):
                 log.debug("mobile snapshot uploaded")
         except Exception:  # noqa: BLE001 -- the phone's view must never take the TUI down
@@ -1392,7 +1392,7 @@ class PodbayApp(App):
     def _tell_stale_lines(self, state: dict) -> None:
         """One event to Head Jeeves for each board line that went stale
         (board.stale_lines), once per line and reason, across restarts."""
-        if not self._head_jeeves or self._quitting:
+        if not self._head_jeeves or self._quitting or not self.call_from_thread(self._head_jeeves_up):
             return
         told = board.load_told()
         # Head Jeeves may have deleted an entry since the snapshot was built.
@@ -1413,7 +1413,7 @@ class PodbayApp(App):
     def _tell_overdue_orders(self) -> None:
         """One event to Head Jeeves for each open order of the user's that
         has passed board.ORDER_OPEN_LIMIT, once per order, across restarts."""
-        if not self._head_jeeves or self._quitting:
+        if not self._head_jeeves or self._quitting or not self.call_from_thread(self._head_jeeves_up):
             return
         headlines, err = board.load_headlines()
         if err is not None:
@@ -1427,16 +1427,25 @@ class PodbayApp(App):
         if keep != told:
             board.save_orders_told(keep)
 
-    def _tell_incomplete_lines(self) -> None:
-        """One event to Head Jeeves for each decision or shipped entry the
-        board leaves off for want of `was` and `now`, once per entry."""
-        if not self._head_jeeves or self._quitting:
+    def _head_jeeves_up(self) -> bool:
+        """He is up and takes commands now. While he is starting, a launch
+        keeps only one queued command, so a one-time event sent then could
+        be replaced by the next and lost: the tell loops wait instead."""
+        return self._head_jeeves_pending is None and self._head_jeeves_session() is not None
+
+    def _tell_incomplete_lines(self, state: dict) -> None:
+        """One event to Head Jeeves for each decision or shipped line the
+        board held off for want of `was` and `now` (board.collect), once per
+        entry, while it stays held."""
+        if not self._head_jeeves or self._quitting or not self.call_from_thread(self._head_jeeves_up):
             return
         headlines, err = board.load_headlines()
         if err is not None:
             return
         told = board.load_incomplete_told()
-        lines = board.incomplete_lines(headlines)
+        # He may have fixed or deleted an entry since the snapshot was built.
+        lines = [ln for ln in state["board"].get("incomplete") or []
+                 if ln["key"] in headlines and board.lacks_was_now(headlines[ln["key"]])]
         keep = told & {line["key"] for line in lines}
         for line in lines:
             if line["key"] in keep:
@@ -2651,6 +2660,11 @@ def cmd_say(text: str) -> int:
     if not text.strip():
         print("nothing to say", file=sys.stderr)
         return 1
+    problems = mobile_mod.reply_problems(text)  # the same thread, the same limits as podbay reply
+    if problems:
+        for problem in problems:
+            print(f"not sent: {problem}", file=sys.stderr)
+        return 2
     try:
         msg_id = mobile_mod.say(mobile_mod.Store(), text)
     except Exception as exc:  # noqa: BLE001 -- one line for the agent, never a traceback

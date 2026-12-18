@@ -12,7 +12,7 @@ def test_each_stale_line_reaches_head_jeeves_once_and_a_failed_send_is_retried(t
     sent: list[str] = []
     deliver = [False]
     fake = SimpleNamespace(
-        _head_jeeves=True, _quitting=False,
+        _head_jeeves=True, _quitting=False, _head_jeeves_up=lambda: True,
         _send_to_head_jeeves=lambda command: sent.append(command) or deliver[0],
         call_from_thread=lambda fn, *args: fn(*args),
     )
@@ -36,7 +36,7 @@ def test_a_stale_line_whose_entry_head_jeeves_deleted_is_not_sent(tmp_path, monk
     (tmp_path / "headlines.json").write_text('{"kept": {"text": "x"}}')
     sent: list[str] = []
     fake = SimpleNamespace(
-        _head_jeeves=True, _quitting=False,
+        _head_jeeves=True, _quitting=False, _head_jeeves_up=lambda: True,
         _send_to_head_jeeves=lambda command: sent.append(command) or True,
         call_from_thread=lambda fn, *args: fn(*args),
     )
