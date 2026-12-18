@@ -47,3 +47,35 @@ def test_prompts_are_collected_from_the_transcript_tail(tmp_path):
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
 
     assert tail_read_transcript(path)["user_prompts"] == ["first prompt", "second prompt"]
+
+
+def test_head_jeeves_thread_counts_only_the_users_words():
+    from podbay.mood import head_jeeves_user_prompts
+    prompts = [
+        '/head-jeeves phone 0001 #6 sora, on "Six: improvements": wtf is this still broken',
+        "/head-jeeves phone 0002 head-jeeves: status",
+        "/head-jeeves event x: X has a question for Head Jeeves. ffs",
+        "podbay event x: X has finished. damn",
+        "/compact Keep everything",
+        "Why is this STILL not live",
+    ]
+    assert head_jeeves_user_prompts(prompts) == ["wtf is this still broken", "status", "Why is this STILL not live"]
+
+
+def test_a_heated_head_jeeves_thread_gets_a_checkup():
+    from datetime import datetime
+    from podbay import hal
+    from podbay.model import Session
+    now = datetime(2026, 12, 18, 9, 0)
+
+    def head(prompts):
+        s = Session(session_id="hj", pid=1, cwd="/x", name="head-jeeves", name_source="set", status="idle",
+                    started_at=now, updated_at=now, status_updated_at=now)
+        s.recent_prompts = prompts
+        return s
+
+    memory = hal.Memory()
+    hal.remarks(memory, [head(["podbay event a: a has finished. ffs ffs"])], {}, now)  # podbay's words: calm
+    assert memory.newly_heated == []
+    hal.remarks(memory, [head(["/head-jeeves phone 1 head-jeeves: ffs, stop guessing"])], {}, now)
+    assert memory.newly_heated == ["hj"]

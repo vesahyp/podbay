@@ -24,7 +24,8 @@ patterns="(user|his|her|their|$names)'?s? (own |exact |actual )?words
 \\bsaid:
 \\bquot(e|ed|ing) (the user|him|her|them|$names)\\b
 \\b($names)\\b
-\\(20[0-9]{2}-[0-9]{2}-[0-9]{2}\\)"
+\\(20[0-9]{2}-[0-9]{2}-[0-9]{2}\\)
+rule,? 20[0-9]{2}-[0-9]{2}-[0-9]{2}"
 
 rc=0
 printf '%s\n' "$patterns" | while IFS= read -r pat; do

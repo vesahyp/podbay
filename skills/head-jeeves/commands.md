@@ -236,6 +236,13 @@ friction, then the one sentence the user could send next, in a fenced
 block. If the agent is the problem and one sentence would fix it, `podbay
 send` it and say so in the file.
 
+When `<name>` is `head-jeeves`, the heated thread is your own: the user's
+words to you read heated. Do not judge yourself. Start one fresh subagent
+(the Agent tool) to read `podbay excerpt head-jeeves --turns 80`; it is not
+defending your choices. Ask it for the friction and the one lesson that
+would have prevented it. Write its answer as the checkup file, then file
+the lesson in one place as in the precompact, step 2. No text reply.
+
 ### /head-jeeves overload <why>. Working (<n>): <sessions>. Paused already: <names>.
 
 The CPU has stayed overloaded for 5 minutes with two or more sessions at
@@ -267,9 +274,12 @@ the record is `headlines.json`, `podbay inventory --json` and your files.
    user works or a cross-repo practice in the home repo's `CLAUDE.md` or
    `practices/`; a fact about one project in that repo's `CLAUDE.md`
    through a session there; a fault in a fix session; anything else in a
-   memory file with its line in `MEMORY.md`.
+   memory file with its line in `MEMORY.md`, only when it is a fact for
+   you alone. A rule for every session goes to the home repo's
+   `practices/`: memory is per account, and other sessions never read it.
 3. **Clean up the memory**: merge, delete what the skill or a repo covers,
-   fix stale facts.
+   move a rule for every session to the home repo's `practices/`, fix stale
+   facts.
 4. **Bring `headlines.json` up to date.**
 5. **Commit and push** in small commits (podbay: `make check`, then `make
    ship`).

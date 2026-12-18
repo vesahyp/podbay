@@ -59,5 +59,26 @@ def score(prompts: list[str]) -> float:
     return total
 
 
+# Head Jeeves' own thread holds podbay's commands and events next to the
+# user's words. Only the user's count: the text of a phone message
+# (mobile.event_line: `/head-jeeves phone <id> <target>[, on "<quote>"]:
+# <text>`; the quote never holds a double quote) and a line typed on the Mac.
+_PHONE_RE = re.compile(r'^/head-jeeves phone \S+ [^"]*?(?:, on "[^"]*")?: (.*)$', re.DOTALL)
+_NOT_USER = ("/", "podbay event")
+
+
+def head_jeeves_user_prompts(prompts: list[str]) -> list[str]:
+    """The user's own words among Head Jeeves' prompts, oldest first."""
+    out = []
+    for prompt in prompts:
+        text = (prompt or "").strip()
+        match = _PHONE_RE.match(text)
+        if match:
+            out.append(match.group(1))
+        elif text and not text.startswith(_NOT_USER):
+            out.append(text)
+    return out
+
+
 def is_hot(prompts: list[str]) -> bool:
     return score(prompts) >= HOT_AT

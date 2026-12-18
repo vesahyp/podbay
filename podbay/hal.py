@@ -241,7 +241,10 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
         save_announced(memory.announced)
     memory.seen = {s.session_id: s for s in sessions if s.session_id in current}
 
-    heated_now = {s.session_id for s in sessions if not s.is_shell and not is_head_jeeves(s) and mood.is_hot(s.recent_prompts)}
+    # Head Jeeves' own thread is checked too, on the user's words in it
+    # only: the user now talks to him, so that is where friction shows.
+    heated_now = {s.session_id for s in sessions if not s.is_shell and mood.is_hot(
+        mood.head_jeeves_user_prompts(s.recent_prompts) if is_head_jeeves(s) else s.recent_prompts)}
     memory.newly_heated = []
     if memory.primed:
         for s in sessions:
