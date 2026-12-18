@@ -209,3 +209,25 @@ def test_store_table_follows_a_new_session(monkeypatch):
     assert store.table is not first
     assert len(made) == 2
     assert mobile.Store(table="given").table == "given"
+
+
+def test_a_reply_is_short_and_plain():
+    assert mobile.reply_problems("Passed it to the sora session; the board line has the test.") == []
+    assert mobile.reply_problems("It costs 2-3 USD a day, see https://example.com/a_b.") == []
+    assert mobile.reply_problems("x" * 301)[0].startswith("the reply is 301 characters")
+    assert mobile.reply_problems("x" * 300) == []
+    for text, what in [("- one\n- two", "a list"), ("1. first", "a list"), ("• one • two", "a list"),
+                       ("It is **live**", "bold"), ("## Status\nok", "a heading"), ("It is *live* now", "italics"),
+                       ("[the page](https://x.example)", "a markdown link"), ("run `make ship`", "code marks")]:
+        problems = mobile.reply_problems(text)
+        assert len(problems) == 1 and what in problems[0], text
+
+
+def test_podbay_reply_refuses_and_stores_nothing(monkeypatch, capsys):
+    from podbay import app as app_mod
+    calls = []
+    monkeypatch.setattr(app_mod.mobile_mod, "reply", lambda *a: calls.append(a) or True)
+    monkeypatch.setattr(app_mod.mobile_mod, "Store", lambda: None)
+    assert app_mod.cmd_reply("1", "**Done**") == 2 and calls == []
+    assert "no markdown" in capsys.readouterr().err
+    assert app_mod.cmd_reply("1", "Done, the board line has the link.") == 0 and len(calls) == 1

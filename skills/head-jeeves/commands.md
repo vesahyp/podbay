@@ -72,8 +72,8 @@ above 85 percent or a logged-out account.
   no work; podbay pushes expiries itself.
 - Never launch on Fable: heavy work uses Opus, restarts of a Fable session
   too.
-- When the user names an account or model, use it, and say in one line when
-  it is at or above 85 percent.
+- When the user names an account or model, use it, and say on its board
+  line when it is at or above 85 percent.
 - When a suggestion is null, nothing has room: say in one line which window
   is full and when it resets. When the user says start anyway, start on the
   least full account; podbay resumes it after the reset.
@@ -87,6 +87,20 @@ with `"kind": "queued"`, the `repo` and the whole first prompt as `text`.
 When a session for that repo finishes, start the oldest held task and
 delete its entry. A fault waits its turn but always gets a new session. A
 worktree beside the repo (`<repo>-<branch>`) counts as a repo of its own.
+
+## headlines.json
+
+An entry, for example `"3f2a...": {"kind": "shipped", "repo": "sora", "at":
+"2026-10-03T19:40", "text": "Six improvements to the race screen are live",
+"link": "https://example.github.io/sora/", "steps": ["Start a race and
+check the lap counter"]}`.
+
+- `kind` is `decision`, `shipped` or `progress`; `queued`, `order` and
+  any other kind stay off the board. `text` is required; `link`, `steps`,
+  `repo`, `at`, `options` (two to four answer buttons on a decision) and
+  `pushed: true` are optional.
+- Keep `tested` when you rewrite: the user's Tested button writes it.
+  Delete an entry once tested and noted, or after 7 days.
 
 ## Open orders
 
@@ -197,8 +211,9 @@ a permission, stalled or came due; or the usage limit reset.
 - A limit reset names the sessions podbay already resumed: send them
   nothing; resume by hand only the ones it could not. Never restart a
   session with `limit_stop` before its reset.
-- A reviewer's report: send the findings to the session; reply clean or how
-  many findings, in one line.
+- A reviewer's report: send the findings to the session.
+
+No text reply to any of these.
 
 ### /head-jeeves checkup <name> <session-id>
 
@@ -212,9 +227,10 @@ send` it and say so in the file.
 
 The CPU has stayed overloaded for 5 minutes with two or more sessions at
 work. Choose from the line alone. Keep the sessions closest to done and the
-ones the user waits on, at least one. `podbay pause <name>` the rest. Tell
-the user in one line which you kept, paused and why. No push. A paused
-session raises no finished or stalled event; do not close it.
+ones the user waits on, at least one. `podbay pause <name>` the rest, and
+say on their board lines that they are paused and why. No push, no text
+reply. A paused session raises no finished or stalled event; do not close
+it.
 
 ### /head-jeeves overload-cleared ...
 
@@ -245,7 +261,7 @@ the record is `headlines.json`, `podbay inventory --json` and your files.
 5. **Commit and push** in small commits (podbay: `make check`, then `make
    ship`).
 
-Finish within 20 minutes. Reply in one line: what you filed, where.
+Finish within 20 minutes. No text reply.
 
 ### /head-jeeves
 

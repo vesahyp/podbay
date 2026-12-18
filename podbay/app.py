@@ -2582,7 +2582,14 @@ def cmd_snapshot(out: Path | None) -> None:
 
 
 def cmd_reply(msg_id: str, text: str) -> int:
-    """Head Jeeves' answer to a message from the phone app."""
+    """Head Jeeves' answer to a message from the phone app. Refused, and
+    nothing stored, when it is too long or has markdown
+    (mobile.reply_problems)."""
+    problems = mobile_mod.reply_problems(text)
+    if problems:
+        for problem in problems:
+            print(f"not sent: {problem}", file=sys.stderr)
+        return 2
     if mobile_mod.reply(mobile_mod.Store(), msg_id, text):
         print(f"replied to {msg_id}")
         return 0
@@ -3138,7 +3145,7 @@ def main() -> None:
 
     reply_parser = sub.add_parser("reply", help="answer a message from the phone app; the app shows it under the message")
     reply_parser.add_argument("id", help="the message id from the /head-jeeves phone event")
-    reply_parser.add_argument("text", nargs="+", help="one line")
+    reply_parser.add_argument("text", nargs="+", help="one or two plain lines, at most 300 characters, no markdown")
     say_parser = sub.add_parser("say", help="Head Jeeves writes one line to the phone app's thread himself, not as an answer")
     say_parser.add_argument("text", nargs="+", help="one line")
     mobile_parser = sub.add_parser("mobile", help="the phone app: passkey-allow opens a 15 minute passkey window, signout ends every sign-in, audit prints 7 days")

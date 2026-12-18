@@ -13,7 +13,9 @@ call goes out from the Mac; nothing comes in.
   marked delivered once the screen confirms the send. The text is only
   ever typed, never run.
 - `podbay reply <id> <text>`: Head Jeeves' answer, shown under the
-  message in the app.
+  message in the app. It refuses a reply over REPLY_MAX_CHARS and any
+  markdown (reply_problems): the user reads it on the phone, and the
+  detail belongs on the board line or its page.
 - Push: when the app saves a Web Push subscription, the next poll hands
   it as JSON on stdin to `podbay config mobile-push-command`, the command
   that registers a device with whatever sends the pushes. `podbay notify
@@ -32,6 +34,7 @@ import gzip
 import json
 import logging
 import os
+import re
 import time
 from datetime import datetime
 from typing import Callable
@@ -303,6 +306,36 @@ def run_push_command(subscription_json: str) -> bool:
     if res.returncode != 0:
         log.warning("mobile push command exited %s: %s", res.returncode, (res.stderr or res.stdout)[-300:])
     return res.returncode == 0
+
+
+# A reply is one or two plain lines. Longer text, bullets, bold and
+# headings are refused before anything is stored: the account, the model,
+# the test and the undo go on the board line or its page.
+REPLY_MAX_CHARS = 300
+_REPLY_MARKDOWN = (
+    (re.compile(r"^\s*([-*+•]|\d+[.)])\s+\S", re.M), "a list"),
+    (re.compile(r"•"), "a list"),
+    (re.compile(r"\*\*|__"), "bold"),
+    (re.compile(r"(?<![\w*])\*(?=\S)[^*\n]+(?<=\S)\*(?![\w*])"), "italics"),
+    (re.compile(r"^\s*#{1,6}\s", re.M), "a heading"),
+    (re.compile(r"\[[^\]]+\]\([^)]+\)"), "a markdown link"),
+    (re.compile(r"`"), "code marks"),
+)
+
+
+def reply_problems(text: str) -> list[str]:
+    """Why `podbay reply` refuses this text, or [] when it may go out."""
+    problems = []
+    line = " ".join(text.split())
+    if not line:
+        problems.append("the reply is empty")
+    if len(line) > REPLY_MAX_CHARS:
+        problems.append(f"the reply is {len(line)} characters; at most {REPLY_MAX_CHARS}. "
+                        "Put the detail on the board line or its page")
+    found = sorted({what for pattern, what in _REPLY_MARKDOWN if pattern.search(text)})
+    if found:
+        problems.append("no markdown in a reply: it has " + ", ".join(found) + ". Write plain sentences")
+    return problems
 
 
 def reply(store: Store, msg_id: str, text: str) -> bool:

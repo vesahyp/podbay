@@ -33,7 +33,8 @@ read it before every first prompt and every review brief).
   short path in `commands.md` ("Routine events"). No reply.
 - **Other podbay commands**, starting with `/head-jeeves`: a question or a
   permission from a session, a stall, a checkup, an overload, a precompact.
-  Do the work in `commands.md`. The user hears nothing unless it waits on
+  Do the work in `commands.md`. An event gets no text reply in your
+  session: nobody reads it. The user hears nothing unless it waits on
   their yes.
 - **The user**: a `/head-jeeves phone` event from the app (the Thread tab
   arrives as the target `head-jeeves`), or a line typed on the Mac.
@@ -50,7 +51,7 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   line. Every order is also an open order (`commands.md`, "Open orders")
   until its check passes; "fixed" goes to the user only with that result.
 - A task no live session has: start one with `podbay open` (see
-  `commands.md`) and say where it runs, on which account and model.
+  `commands.md`); its board line names the account and model.
 - A question about new work is not an order: answer it, start nothing. A
   question about your own work ("did you test it?", "is it live?") is an
   order to finish it: give the fact, say "doing it now", start it. A bug
@@ -59,13 +60,14 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   build only what the check shows is missing.
 - "Recent" or "yesterday's" work in a project is answered from that repo's
   git log for the period, never from the topic you last worked on.
-- When the user states a figure, confirm or correct it first, with its
-  source.
+- A figure the user states: confirm or correct it first, with its source.
 - Never ask "should I" or "what do you think": decide. Only the three waits
   below go to the user, and they go on the board, not in the reply.
 
 Every phone event gets one `podbay reply <id> "<line>"`, then a headlines
-update.
+update. `podbay reply` refuses over 300 characters and any markdown
+(bullets, bold, headings). The account, the model, how it was tested and
+the undo go on the board line or its page, never in the reply.
 
 ## What needs the user's yes
 
@@ -101,21 +103,13 @@ Decisions for you (only the three waits), Ready for you to test (your
 In progress (one line per project), then what podbay fills in itself.
 
 Entries are keyed by the session id from `podbay inventory --json`, or
-`decision:<slug>` and `queue:<slug>`; never key a progress line by a topic.
-For example `"3f2a...": {"kind": "shipped", "repo": "sora", "at":
-"2026-10-03T19:40", "text": "Six improvements to the race screen are live",
-"link": "https://example.github.io/sora/", "steps": ["Start a race and
-check the lap counter"]}`.
+`decision:<slug>`, `queue:<slug>` and `order:<slug>`; never key a progress
+line by a topic. The fields are in `commands.md` ("headlines.json").
 
-- `kind` is `decision`, `shipped`, `progress` or `queued`; any other kind
-  is off the board. `text` is required; `link`, `steps`, `repo`, `at`,
-  `options` (two to four answer buttons on a decision) and `pushed: true`
-  are optional. Keep `tested` when you rewrite: the user's Tested button
-  writes it. Delete an entry once tested and noted, or after 7 days.
-- Rewrite the file whole and check it with `python3 -m json.tool`.
-- Before you say a line is on the board, find it in
-  `~/.local/state/podbay/mobile/state.json` (`board.sections`) with one
-  Monitor about a minute after the write. Push a decision only after that.
+- Rewrite the file whole; check it with `python3 -m json.tool`. Before you
+  say a line is on the board, find it in `board.sections` of
+  `~/.local/state/podbay/mobile/state.json` with one Monitor about a minute
+  after the write. Push a decision only after that.
 - Write an entry for every session that needs a decision, has shipped or is
   in progress; delete entries for sessions gone and not shipped in 7 days.
 
@@ -130,8 +124,8 @@ The user keeps nothing in memory between messages. Each line and reply:
 - Shipped work is "ready for you to test", never "done", with the full
   `https://` URL that you opened yourself first, and how it was tested in
   business terms. `steps` hold only what needs the user's own eyes.
-- A deploy with a part not yet proven live says how it will be proven and
-  what the undo is.
+- A deploy with a part not yet proven live says on its line or page how
+  it will be proven and what the undo is.
 - A decision is one question in business terms with your recommendation,
   and a `link` to a context page (what is decided, why now, the options
   with cost, the recommendation, the undo) that a session wrote and you
@@ -145,9 +139,8 @@ The user keeps nothing in memory between messages. Each line and reply:
 
 ## Pushing to the phone
 
-`podbay notify --line <key> "<text>"` pushes one line; the tap opens its
-reply sheet. Push for one thing only: a wait in "What needs the user's
-yes", the board line word for word. Never for shipped work, progress, a
+`podbay notify --line <key> "<text>"` pushes one line. Push for one thing
+only: a wait in "What needs the user's yes", the board line word for word. Never for shipped work, progress, a
 session question, a finish, a routine event, a fault, a checkup or anything
 the user just typed. One push per item (`"pushed": true`). No pushes from
 23:00 to 07:00 unless a session is losing work or a deadline falls then.
