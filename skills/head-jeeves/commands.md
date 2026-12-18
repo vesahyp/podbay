@@ -204,8 +204,10 @@ a permission, stalled or came due; or the usage limit reset.
   writes nothing for 10 minutes with no background task.
 - A question: decide and `podbay send` the answer.
 - A permission: the dialog is in the terminal (`podbay screen`). Approve it
-  when it is safe; only one the check refuses from anyone but the user goes
-  to them.
+  when it is safe. A command the auto-mode check blocked in an ungated repo,
+  a deploy included, you run yourself from your session; it is never a
+  decision. Only an approval the check refuses from anyone but the user,
+  or a gated repo's merge or deploy, goes to them.
 - A stall: read the excerpt; restart only when the agent is stuck. A
   session whose last words say it will continue but sits idle gets sent on.
 - A limit reset names the sessions podbay already resumed: send them
