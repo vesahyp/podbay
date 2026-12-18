@@ -17,7 +17,10 @@ Keys:
   head_jeeves_model  the model Head Jeeves runs on (`claude --model`), used
               at every start and restart. Default opus[1m]: Opus with the 1M
               token window, because 400k fills up too fast for a session that
-              carries every conversation. Any alias or full id works. The old
+              carries every conversation. A model with the [1m] tag also
+              starts with --autocompact 1M: without it Claude Code 2.1.334+
+              auto-compacts 1M models at near 400K, and the context percent
+              counts against that. Any alias or full id works. The old
               key review_model is still read when this one is unset.
   head_jeeves_account  the account label he runs as (see accounts.py), so
               he is the session your phone shows when that account bridges

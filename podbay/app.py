@@ -439,6 +439,21 @@ def machine_text(health: dict) -> Text:
     return text
 
 
+def head_jeeves_args(model: str | None) -> str:
+    """The `claude` arguments Head Jeeves starts with. A model with the
+    `[1m]` tag also gets `--autocompact 1M`: since Claude Code 2.1.334 the
+    auto-compact window on 1M models defaults to near 400K (a server-side
+    rollout), and since 2.1.336 the status line's used_percentage, which
+    drives head_jeeves_compact_at, counts against that window. `/context`
+    then reads "/ 400k" on opus[1m]; with the flag it reads "/ 1m"."""
+    args = f"-n {HEAD_JEEVES_NAME} --remote-control {HEAD_JEEVES_NAME}"
+    if model:
+        args += f" --model {shlex.quote(model)}"
+        if model.lower().endswith("[1m]"):
+            args += " --autocompact 1M"
+    return args
+
+
 def compact_due(
     head: Session,
     now: datetime,
@@ -1617,7 +1632,7 @@ class PodbayApp(App):
         # flag, not remoteControlAtStartup in settings.json: that setting
         # bridges every session of the account, and his account is the one
         # every other session runs on too (2026-11-07).
-        args = f"-n {HEAD_JEEVES_NAME} --remote-control {HEAD_JEEVES_NAME}" + (f" --model {shlex.quote(self._head_jeeves_model)}" if self._head_jeeves_model else "")
+        args = head_jeeves_args(self._head_jeeves_model)
         command = self._claude_command(account, self._open_default_dir(None), args)
         launched_at = datetime.now()
         ok, _used_pane = self._dispatch_command(self._free_shell_sessions(), command)

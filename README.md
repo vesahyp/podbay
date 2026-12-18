@@ -325,8 +325,9 @@ When a session goes south, the agent in it is the wrong one to ask why. Head
 Jeeves is a standing Claude Code session of his own, named `head-jeeves`,
 that reads the other sessions and says what he sees. podbay starts him from
 the home repo when none is live (`podbay config head-jeeves on`, on Opus with
-the 1M token window unless `podbay config head-jeeves-model` says otherwise)
-and sends him work as prompts:
+the 1M token window unless `podbay config head-jeeves-model` says otherwise;
+a model with the `[1m]` tag also gets `--autocompact 1M`, because Claude Code
+otherwise auto-compacts 1M models at near 400K) and sends him work as prompts:
 
 - the moment a session's prompts turn heated: `/head-jeeves checkup`, at
   most 150 words on what the friction is and the one sentence that gets the

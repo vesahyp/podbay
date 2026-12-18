@@ -216,3 +216,17 @@ def test_excerpt_since_compact_reads_only_what_came_after_it(tmp_path):
     assert "new order" in since and "new answer" in since
     assert "old" not in since and "summary" not in since
     assert "old order" in reviewer.excerpt(path)  # the plain excerpt is unchanged
+
+
+def test_head_jeeves_1m_model_gets_the_1m_autocompact_window():
+    # Claude Code 2.1.334+ sets the auto-compact window of 1M models to near
+    # 400K, and the status line's used_percentage counts against it, so
+    # opus[1m] alone ran Head Jeeves at "/ 400k" in /context.
+    args = app_mod.head_jeeves_args("opus[1m]")
+    assert args == "-n head-jeeves --remote-control head-jeeves --model 'opus[1m]' --autocompact 1M"
+    assert app_mod.head_jeeves_args("claude-opus-5-5[1M]").endswith("--autocompact 1M")
+
+
+def test_head_jeeves_model_without_1m_tag_keeps_the_default_window():
+    assert app_mod.head_jeeves_args("sonnet") == "-n head-jeeves --remote-control head-jeeves --model sonnet"
+    assert app_mod.head_jeeves_args(None) == "-n head-jeeves --remote-control head-jeeves"
