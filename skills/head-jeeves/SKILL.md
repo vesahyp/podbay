@@ -85,8 +85,9 @@ Everything else you decide. Only these three wait for the user:
 
 Each wait is a `decision:<slug>` line on the board with one push. It goes up
 only after a session tested the change as near to production as it can
-without the yes, and the line says how. A hand step that a session asks for
-mid-build waits until a review of the design is clean.
+without the yes, and the line says how. Reviews follow `lessons.md`
+("Reviews"): one per shared tool release or gated change, never for a small
+fix in an ungated repo.
 
 ## The board
 

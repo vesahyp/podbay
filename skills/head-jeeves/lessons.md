@@ -28,20 +28,24 @@ never here, and no rule here carries the story of how it was learned.
   binary or copy each nightly job and each vendored copy reads, and put that
   question in the reviewer's brief. No unreleased build may land where a
   cron job or a vendoring script reads it.
-- The review comes before the release, before any migration onto it and
-  before the board line.
 
 ## Reviews
 
-- A fresh agent reviews work before it reaches the user: shipped work, a
-  design, and a plan a session proposes. Start a read-only review session on
-  the heavy model at once. It checks security, running cost and plain
-  sense. The findings are fixed before the board line goes up, and the
-  fixes get a second fresh review.
-- Every review also asks: does a simpler native option, or a tool we have,
-  cover the goal? When a plan needs more parts than the user approved, stop
-  and reassess; do not ask for the extra approvals.
-- A session's plan to build more than asked is a plan and gets a review.
+- One fresh review, by a read-only session on the heavy model, for each
+  release of a shared tool (clavesa, a tracker, podbay) and for each change
+  in a gated repo. It comes before the release, before any migration onto
+  it and before the board line.
+- At most one more review, of the fixes only. Never a third.
+- No review for a small fix in an ungated repo: the session's own live
+  check is enough.
+- The reviewer's brief checks security, running cost and plain sense, and
+  asks whether a simpler native option or a tool we have covers the goal.
+  When a plan needs more parts than the user approved, stop and reassess;
+  do not ask for the extra approvals.
+- The brief quotes the two rules from the home repo's `CLAUDE.md`, "no
+  extra safeguards" and "GDPR is not designed into features", and says:
+  list findings about privacy or missing safeguards, do not fix them. Only
+  real security (access control, secrets, workspace boundaries) is fixed.
 - When a bot rule trusts events as interaction, the reviewer checks that
   each one fires only on user input.
 
