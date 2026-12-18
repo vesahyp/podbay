@@ -136,9 +136,9 @@ to an earlier one. Each line and reply:
   opened. No decision goes up as a title alone (the user's rule,
   2026-11-22: "decisions that need me must have a context doc i can open.
   You're now making me decide based on a short vague title").
-- Progress says what is happening and roughly when it ends, in the time
-  sessions take: a fix with tests about 30 minutes, a feature with a deploy
-  one to three hours.
+- No time estimate in a reply or a progress line: progress says what
+  happens next. Only when the user asks how long, see `commands.md`
+  ("How long").
 
 ## Pushing to the phone
 

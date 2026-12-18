@@ -105,6 +105,14 @@ check the lap counter"]}`.
 - Keep `tested` when you rewrite: the user's Tested button writes it.
   Delete an entry once tested and noted, or after 7 days.
 
+## How long
+
+Give a time only when the user asks. The answer is the median run time of
+the last sessions in that repo: each launch in
+`~/.local/state/podbay/opened.json` whose `dir` is the repo, from its
+`opened_at` to the `closed_at` of its `session_id` in `closed.json`. Say
+how many sessions the median rests on. Never a fixed figure.
+
 ## Open orders
 
 Each order the user gives becomes an entry in `headlines.json` the moment
