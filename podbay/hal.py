@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import NamedTuple
 
 from . import mood, opened, paused, voice
 from .model import DUE, NEEDS_YOU, STALLED, WORKING, Session, is_head_jeeves
@@ -78,6 +79,16 @@ def save_announced(announced: dict[str, datetime], path: Path | None = None) -> 
         log.warning("announced file %s not written: %s", path, exc)
 
 
+class Event(NamedTuple):
+    """One session event for Head Jeeves. A routine one (a finish, an end)
+    goes to him as plain text, which does not load his skill again; the
+    others as a /head-jeeves command (voice.head_jeeves_event)."""
+
+    name: str
+    line: str
+    routine: bool = False
+
+
 @dataclass
 class Memory:
     """What HAL already said, so a refresh every 3 s does not repeat it."""
@@ -87,9 +98,9 @@ class Memory:
     hot_windows: set[str] = field(default_factory=set)  # "<account>:5H" etc. already warned
     heated: set[str] = field(default_factory=set)  # sessions whose prompts read heated last time
     newly_heated: list[str] = field(default_factory=list)  # ids that turned hot this refresh (for a checkup)
-    # (session name, line) for each session event this refresh: finished,
-    # question, stalled, due, ended. What podbay forwards to Head Jeeves.
-    events: list[tuple[str, str]] = field(default_factory=list)
+    # One Event for each session event this refresh: finished, question,
+    # stalled, due, ended. What podbay forwards to Head Jeeves.
+    events: list[Event] = field(default_factory=list)
     # session id -> when its finish was first seen, not yet announced (FINISH_HOLD)
     unconfirmed: dict[str, datetime] = field(default_factory=dict)
     # session id -> the main turn's end already announced as a report, a
@@ -208,7 +219,7 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
             line = voice.hal_due(s.title)
         if line:
             lines.append(line)
-            memory.events.append((s.name, line))
+            memory.events.append(Event(s.name, line, routine=line == voice.hal_finished(s.title)))
     if memory.primed:
         # A session whose claude exited drops out of the registry; its
         # terminal goes back to being a shell. That is a finish too, and
@@ -221,7 +232,7 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
             if gone is not None and (gone.last_prompt or gone.recap) and not pid_alive(gone.pid):
                 line = voice.hal_ended(gone.title, gone.recap)
                 lines.append(line)
-                memory.events.append((gone.name, line))
+                memory.events.append(Event(gone.name, line, routine=True))
     memory.statuses = current
     memory.unconfirmed = unconfirmed
     memory.announced = {k: v for k, v in memory.announced.items() if k in current}

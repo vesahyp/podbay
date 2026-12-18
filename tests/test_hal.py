@@ -127,7 +127,7 @@ def test_session_events_are_listed_for_head_jeeves():
     hal.remarks(memory, [_session("a", last_turn="in_progress")], {}, NOW)
     hal.remarks(memory, [_session("a")], {}, NOW)
     hal.remarks(memory, [_session("a")], {}, LATER)
-    assert memory.events == [("a", "A has finished. It is waiting for Head Jeeves.")]
+    assert memory.events == [("a", "A has finished. It is waiting for Head Jeeves.", True)]
     hal.remarks(memory, [_session("a")], {}, LATER)
     assert memory.events == []
 
@@ -183,7 +183,7 @@ def test_a_session_whose_claude_exits_is_announced_with_its_last_words(monkeypat
     lines = hal.remarks(memory, [shell], {}, NOW)
 
     assert lines == ["SITE has ended. Its last words: Deployed the site. All green."]
-    assert memory.events == [("site", lines[0])]
+    assert memory.events == [("site", lines[0], True)]  # an end is routine: plain text, no skill load
     assert hal.remarks(memory, [shell], {}, NOW) == []  # said once
 
 
@@ -196,7 +196,7 @@ def test_a_session_podbay_close_ended_is_not_announced(monkeypatch):
     opened.record_closed("closed", NOW)
     lines = hal.remarks(memory, [], {}, NOW)
 
-    assert [name for name, _ in memory.events] == ["quit"]
+    assert [event.name for event in memory.events] == ["quit"]
     assert len(lines) == 1 and lines[0].startswith("QUIT has ended")
 
 
@@ -239,7 +239,7 @@ def test_a_permission_dialog_is_announced_although_no_turn_ended():
     dialog = _session("a", last_turn="in_progress", status="waiting", waiting_on=PROMPT)
     lines = hal.remarks(memory, [dialog], {}, NOW)
     assert lines == ["A has a question for Head Jeeves."]
-    assert memory.events == [("a", lines[0])]
+    assert memory.events == [("a", lines[0], False)]  # a question is no routine event
     assert hal.remarks(memory, [dialog], {}, NOW + timedelta(hours=1)) == []  # said once
     # the same dialog, once it has sat long enough to be read as a permission
     memory = hal.Memory()
@@ -260,7 +260,7 @@ def test_a_report_with_agents_running_and_then_their_permission_dialog_are_both_
     t1 = NOW + timedelta(minutes=1)
     lines = hal.remarks(memory, [_delegating("r", 0, 0)], {}, t1)
     assert lines == ["R has reported, Frank. Its agents are still at work."]
-    assert memory.events == [("r", lines[0])]
+    assert memory.events == [("r", lines[0], False)]
     assert hal.remarks(memory, [_delegating("r", 0, 0)], {}, t1 + timedelta(seconds=3)) == []  # once
     # the agent asks for a permission: the registry says waiting, the newest
     # record is the agent's tool call
@@ -392,7 +392,7 @@ def test_a_report_whose_agents_go_quiet_is_announced_as_finished_once():
     assert hal.remarks(memory, [_quiet_reporter("r", 0)], {}, NOW + timedelta(minutes=9)) == []
     quiet = NOW + hal.REPORT_QUIET
     assert hal.remarks(memory, [_quiet_reporter("r", 0)], {}, quiet) == ["R has finished. It is waiting for Head Jeeves."]
-    assert memory.events == [("r", "R has finished. It is waiting for Head Jeeves.")]
+    assert memory.events == [("r", "R has finished. It is waiting for Head Jeeves.", True)]
     hal.remarks(memory, [_quiet_reporter("r", 0)], {}, quiet + timedelta(hours=3))
     assert memory.events == []
     # the next report is a new turn: reported, and after another quiet spell, finished again

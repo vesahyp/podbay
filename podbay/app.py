@@ -1401,7 +1401,7 @@ class PodbayApp(App):
             # Re-read per line: the sends take time and he may delete meanwhile.
             if err is None and line["key"] not in board.load_headlines()[0]:
                 continue
-            if self.call_from_thread(self._send_to_head_jeeves, f"/head-jeeves event {line['name']}: {voice.hal_stale_line(line)}"):
+            if self.call_from_thread(self._send_to_head_jeeves, voice.head_jeeves_event(line['name'], voice.hal_stale_line(line), routine=True)):
                 keep[line["key"]] = line["why"]
         if keep != told:
             board.save_told(keep)
@@ -1559,8 +1559,8 @@ class PodbayApp(App):
                 if session is not None:
                     self._send_to_head_jeeves(f"/head-jeeves checkup {session.name} {session.session_id}")
             # what HAL just told the screen, Head Jeeves tells the phone
-            for name, line in self._hal.events:
-                self._send_to_head_jeeves(f"/head-jeeves event {name}: {line}")
+            for event in self._hal.events:
+                self._send_to_head_jeeves(voice.head_jeeves_event(event.name, event.line, event.routine))
 
     # ---- Head Jeeves ---------------------------------------------------------
 

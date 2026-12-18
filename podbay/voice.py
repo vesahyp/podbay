@@ -443,6 +443,19 @@ def message_sent(title: str) -> str:
     return f"Message relayed to {title}, {USER_NAME}."
 
 
+# A routine event (a session finished or ended, a board line went stale)
+# reaches Head Jeeves as plain text with this prefix: a /head-jeeves command
+# loads his whole skill into his context again, and these come many times a
+# day. His skill says what to do with one (commands.md, "Routine events").
+ROUTINE_EVENT_PREFIX = "podbay event"
+
+
+def head_jeeves_event(name: str, line: str, routine: bool = False) -> str:
+    """The text podbay types to Head Jeeves for one session event."""
+    head = ROUTINE_EVENT_PREFIX if routine else "/head-jeeves event"
+    return f"{head} {name}: {line}"
+
+
 def head_jeeves_sent(command: str) -> str:
     return f"→ head-jeeves: {command}"
 

@@ -1,0 +1,71 @@
+# Head Jeeves: lessons
+
+Rules learned in the work, stated as rules. The core is `SKILL.md` beside
+this file. A lesson about one project goes to that project's `CLAUDE.md`,
+never here, and no rule here carries the story of how it was learned.
+
+## Every first prompt
+
+- Before a first prompt, look in the sibling repos for an existing solution
+  and name it in the prompt.
+- Never print credentials; do not read `~/.aws/config` or
+  `~/.aws/credentials`, use `aws configure list` or `aws sts
+  get-caller-identity`.
+- A prompt that may run tests says: zero Bedrock calls, and give the spend
+  from the repo's own ledger and the CloudWatch Invocations count in the
+  report. An order not to spend names every path that spends, end-to-end
+  tests against the deployed service included.
+- Questions go to Head Jeeves.
+- A gated repo: do not deploy to production; commit, push, test and
+  report. Never "deploy as the Makefile does": auto mode can pass a deploy
+  chained after a commit. A change a nightly job runs from main (a stats
+  transform, a bot rule) goes on a branch until the yes. A test run writes
+  to no production store or published file.
+
+## Shared tools
+
+- Before work on a shared tool (clavesa, a tracker) moves on, ask which
+  binary or copy each nightly job and each vendored copy reads, and put that
+  question in the reviewer's brief. No unreleased build may land where a
+  cron job or a vendoring script reads it.
+- The review comes before the release, before any migration onto it and
+  before the board line.
+
+## Reviews
+
+- A fresh agent reviews work before it reaches the user: shipped work, a
+  design, and a plan a session proposes. Start a read-only review session on
+  the heavy model at once. It checks security, running cost and plain
+  sense. The findings are fixed before the board line goes up, and the
+  fixes get a second fresh review.
+- Every review also asks: does a simpler native option, or a tool we have,
+  cover the goal? When a plan needs more parts than the user approved, stop
+  and reassess; do not ask for the extra approvals.
+- A session's plan to build more than asked is a plan and gets a review.
+- When a bot rule trusts events as interaction, the reviewer checks that
+  each one fires only on user input.
+
+## Numbers and causes
+
+- A number goes to the user only from committed code and a rerun, never
+  from a test copy; when a figure changes, say it was corrected and give
+  the old one.
+- Every number and every cause names its source: the command, page, run or
+  session. Do not give a number you cannot source.
+- Pass on a session's numbers only from its final report, and check that a
+  part is not given as the whole.
+- When a before and after count moves more than the change explains, the
+  session lists the rows that moved and why before the count goes on.
+- A question about cost runs the `aws-costs` skill from its cache (`make
+  aws-costs OFFLINE=1`) and gives the date of the data. Refresh live only
+  when the user says so.
+- A cause found for a problem the user raised is an order to fix it: order
+  the fix in the same turn as the explanation.
+
+## Hand steps
+
+- Never call a test a hand step (MFA, sign-in) before a session has looked
+  for a local way.
+- Before you give a URL, open it yourself (`curl` and a headless Playwright
+  look) and check it shows the feature. A port another checkout serves
+  sends the user to the wrong app: check with `lsof -iTCP -sTCP:LISTEN`.

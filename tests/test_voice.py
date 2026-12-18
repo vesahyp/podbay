@@ -171,3 +171,12 @@ def test_scan_status_keeps_width_and_flips_glyph():
     assert idle.startswith("●") and busy.startswith("◌")
     assert len(idle) == len(busy)
     assert scan_status(False, None) == "● --:--:--"
+
+
+def test_routine_events_are_plain_text_and_the_rest_load_the_skill():
+    # A /head-jeeves command loads the whole skill again; finishes, ends and
+    # stale lines come many times a day, so they go as plain text.
+    from podbay import voice
+    assert voice.head_jeeves_event("a", "A has finished.", routine=True) == "podbay event a: A has finished."
+    assert voice.head_jeeves_event("a", "A has a question.") == "/head-jeeves event a: A has a question."
+    assert not voice.head_jeeves_event("a", "x", routine=True).startswith("/")
