@@ -260,7 +260,7 @@ def test_a_report_with_agents_running_and_then_their_permission_dialog_are_both_
     t1 = NOW + timedelta(minutes=1)
     lines = hal.remarks(memory, [_delegating("r", 0, 0)], {}, t1)
     assert lines == ["R has reported, Frank. Its agents are still at work."]
-    assert memory.events == [("r", lines[0], False)]
+    assert memory.events == [("r", "R has reported. Its agents are still at work.", True)]  # plain text, no user name
     assert hal.remarks(memory, [_delegating("r", 0, 0)], {}, t1 + timedelta(seconds=3)) == []  # once
     # the agent asks for a permission: the registry says waiting, the newest
     # record is the agent's tool call
@@ -418,3 +418,26 @@ def test_a_quiet_report_seen_on_the_first_refresh_is_the_baseline():
     memory = hal.Memory()
     assert hal.remarks(memory, [_quiet_reporter("r", 60)], {}, NOW) == []
     assert hal.remarks(memory, [_quiet_reporter("r", 60)], {}, NOW + timedelta(minutes=1)) == []
+
+
+def test_only_one_reported_event_per_session_until_it_finishes():
+    # jeeves-book-print, 2026-12-18: four reported events in minutes, one per
+    # subagent report, each for "line still right, no change".
+    memory = hal.Memory()
+    hal.remarks(memory, [_session("r", last_turn="in_progress", status="busy")], {}, NOW)
+    assert len(hal.remarks(memory, [_delegating("r", 0, 0)], {}, NOW)) == 1
+    assert memory.events == [("r", "R has reported. Its agents are still at work.", True)]
+    assert "Frank" not in memory.events[0].line
+    for minutes in (-1, -2):
+        hal.remarks(memory, [_session("r", last_turn="in_progress", status="busy", minutes_ago=minutes)], {}, NOW)
+        # the toast still shows each report, but no event goes to Head Jeeves
+        assert len(hal.remarks(memory, [_delegating("r", minutes, 0)], {}, NOW)) == 1
+        assert memory.events == []
+    # the session finishes: a later report is announced again
+    hal.remarks(memory, [_session("r", last_turn="in_progress", status="busy", minutes_ago=-3)], {}, NOW)
+    hal.remarks(memory, [_session("r", minutes_ago=-4)], {}, NOW)
+    hal.remarks(memory, [_session("r", minutes_ago=-4)], {}, LATER)
+    assert [e.line for e in memory.events] == ["R has finished. It is waiting for Head Jeeves."]
+    hal.remarks(memory, [_session("r", last_turn="in_progress", status="busy", minutes_ago=-5)], {}, LATER)
+    hal.remarks(memory, [_delegating("r", -5, 0)], {}, LATER)
+    assert memory.events == [("r", "R has reported. Its agents are still at work.", True)]

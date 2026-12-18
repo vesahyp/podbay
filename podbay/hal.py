@@ -112,6 +112,11 @@ class Memory:
     # session id -> the reported turn already announced as finished because
     # its agents went quiet (REPORT_QUIET). One finish per report.
     quiet_said: dict[str, datetime] = field(default_factory=dict)
+    # sessions whose report already went to Head Jeeves as an event. One per
+    # session until it finishes or ends: each subagent report used to raise
+    # one, and each loaded his skill for "line still right"
+    # (jeeves-book-print, 2026-12-18).
+    reported_sent: set[str] = field(default_factory=set)
     last_quiet_at: datetime | None = None
     restored: dict[str, str] | None = None  # load_announced() at the first refresh
     primed: bool = False  # the first refresh only sets the baseline
@@ -178,16 +183,21 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
                 memory.announced[s.session_id] = turn  # the baseline: said before podbay looked
             continue  # a session seen for the first time has no change to report
         line = None
+        event_line = None
         kind = (s.waiting_on or {}).get("kind")
         said = turn is not None and memory.announced.get(s.session_id) == turn
         if report is not None and not said:
             memory.announced[s.session_id] = report
             if s.session_id not in paused_ids and (s.seen_at is None or report > s.seen_at):
                 line = voice.hal_reported(s.title)
+                if s.session_id not in memory.reported_sent:
+                    memory.reported_sent.add(s.session_id)
+                    event_line = voice.hal_reported_event(s.title)
         elif quiet:
             # Reported, then nothing for REPORT_QUIET: the agents are done or
             # lost, and the session waits. Announce it as a finish.
             memory.quiet_said[s.session_id] = report
+            memory.reported_sent.discard(s.session_id)
             if s.session_id not in paused_ids:
                 line = voice.hal_finished(s.title)
         elif previous == derived and first_seen is None:
@@ -209,6 +219,7 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
             elif s.session_id not in paused_ids:
                 if first_seen is not None and now - first_seen >= FINISH_HOLD:
                     line = voice.hal_finished(s.title)
+                    memory.reported_sent.discard(s.session_id)
                     memory.announced[s.session_id] = turn
                 else:
                     unconfirmed[s.session_id] = first_seen or now
@@ -219,7 +230,11 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
             line = voice.hal_due(s.title)
         if line:
             lines.append(line)
-            memory.events.append(Event(s.name, line, routine=line == voice.hal_finished(s.title)))
+            if line == voice.hal_reported(s.title):
+                if event_line:
+                    memory.events.append(Event(s.name, event_line, routine=True))
+            else:
+                memory.events.append(Event(s.name, line, routine=line == voice.hal_finished(s.title)))
     if memory.primed:
         # A session whose claude exited drops out of the registry; its
         # terminal goes back to being a shell. That is a finish too, and
@@ -233,10 +248,12 @@ def remarks(memory: Memory, sessions: list[Session], limits: dict[str, dict], no
                 line = voice.hal_ended(gone.title, gone.recap)
                 lines.append(line)
                 memory.events.append(Event(gone.name, line, routine=True))
+                memory.reported_sent.discard(session_id)
     memory.statuses = current
     memory.unconfirmed = unconfirmed
     memory.announced = {k: v for k, v in memory.announced.items() if k in current}
     memory.quiet_said = {k: v for k, v in memory.quiet_said.items() if k in current}
+    memory.reported_sent &= current.keys()
     if memory.announced != before_announced or memory.restored is None:
         save_announced(memory.announced)
     memory.seen = {s.session_id: s for s in sessions if s.session_id in current}

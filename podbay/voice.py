@@ -437,6 +437,11 @@ def hal_reported(title: str) -> str:
     return f"{title} has reported, {USER_NAME}. Its agents are still at work."
 
 
+def hal_reported_event(title: str) -> str:
+    """The same report as the event Head Jeeves gets: it does not name the user."""
+    return f"{title} has reported. Its agents are still at work."
+
+
 def hal_stalled(title: str, minutes: int) -> str:
     return f"I'm afraid {title} has been silent for {minutes} minutes, {USER_NAME}."
 
@@ -459,7 +464,7 @@ def message_sent(title: str) -> str:
     return f"Message relayed to {title}, {USER_NAME}."
 
 
-# A routine event (a session finished or ended, a board line went stale)
+# A routine event (a session reported, finished or ended, a board line went stale)
 # reaches Head Jeeves as plain text with this prefix: a /head-jeeves command
 # loads his whole skill into his context again, and these come many times a
 # day. His skill says what to do with one (commands.md, "Routine events").

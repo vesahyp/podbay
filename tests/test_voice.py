@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from podbay import voice as _voice
+
 from podbay.voice import _projection_tone, _seven_day_projection, header_segments, limits_segments, scan_status
 
 NOW = datetime(2026, 9, 9, 12, 0)  # a Wednesday
@@ -180,3 +182,9 @@ def test_routine_events_are_plain_text_and_the_rest_load_the_skill():
     assert voice.head_jeeves_event("a", "A has finished.", routine=True) == "podbay event a: A has finished."
     assert voice.head_jeeves_event("a", "A has a question.") == "/head-jeeves event a: A has a question."
     assert not voice.head_jeeves_event("a", "x", routine=True).startswith("/")
+
+
+def test_the_reported_event_is_plain_text_and_does_not_name_the_user():
+    line = _voice.hal_reported_event("a")
+    assert _voice.USER_NAME not in line
+    assert _voice.head_jeeves_event("a", line, routine=True).startswith("podbay event a: ")

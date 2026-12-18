@@ -190,7 +190,8 @@ A session the user started you restart only when they say so.
 ### Routine events: `podbay event <name>: <what happened>`
 
 podbay sends these as plain text, so the skill does not load again: a
-session finished, ended, or a board line went stale.
+session reported with agents still at work (once per session until it
+finishes), finished, ended, or a board line went stale.
 
 - **Finished or ended**: one inventory read (`podbay excerpt <name>
   --turns 6` only when the event does not say what it finished), one
@@ -201,6 +202,10 @@ session finished, ended, or a board line went stale.
   when a review or a live check is still due (`lessons.md`): the review of
   a shared tool release or a gated change, and opening the URL before a
   shipped line.
+- **Reported**: a session's turn ended with its agents still at work. Put
+  it on the board if it is not there; no check is needed, since podbay
+  sends a finished event when it writes nothing for 10 minutes with no
+  background task. podbay sends one per session until it finishes.
 - **Stale line**: the event names a `headlines.json` entry its session no
   longer bears out. One inventory read, one write: rekey to the live
   session working on it, rewrite finished work as shipped, or delete it.
@@ -210,12 +215,9 @@ session finished, ended, or a board line went stale.
 
 ### /head-jeeves event <name>: <what happened>
 
-A session reported with its agents still at work, has a question, waits for
+A session has a question, waits for
 a permission, stalled or came due; or the usage limit reset.
 
-- A report: put it on the board, then check the session about 10 minutes
-  later: it must work or be finished. podbay sends a finished event when it
-  writes nothing for 10 minutes with no background task.
 - A question: decide and `podbay send` the answer.
 - A permission: the dialog is in the terminal (`podbay screen`). Approve it
   when it is safe. A command the auto-mode check blocked in an ungated repo,
