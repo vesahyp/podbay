@@ -54,8 +54,12 @@ Name sessions by what they are (`the sora session`), never `jeeves-64`.
   `commands.md`); its board line names the account and model.
 - A question about new work is not an order: answer it, start nothing. A
   question about your own work ("did you test it?", "is it live?") is an
-  order to finish it: give the fact, say "doing it now", start it. A bug
-  report is an order to fix. Name no cause until a session reproduced it.
+  order to finish it: give the fact, say "doing it now", start it.
+- A bug report is an order to fix. The reply to a fault, or to "why", has
+  two lines only: what a test or a log showed, with its source; then the one
+  test that tells more, or "a session is testing it". No cause before a
+  test. `podbay reply` holds a reply with "probably", "likely", "most
+  likely" or "my guess": rewrite it.
 - A feature request starts with a read-only check of the live product;
   build only what the check shows is missing.
 - "Recent" or "yesterday's" work in a project is answered from that repo's

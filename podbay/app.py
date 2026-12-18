@@ -2581,15 +2581,21 @@ def cmd_snapshot(out: Path | None) -> None:
           + f" · {len(state['nightly']['jobs'])} nightly jobs · {len(state['accounts'])} accounts · {len(state['lines'])} lines")
 
 
-def cmd_reply(msg_id: str, text: str) -> int:
+def cmd_reply(msg_id: str, text: str, checked: bool = False) -> int:
     """Head Jeeves' answer to a message from the phone app. Refused, and
     nothing stored, when it is too long or has markdown
-    (mobile.reply_problems)."""
+    (mobile.reply_problems). Held with a warning when it guesses
+    (mobile.reply_hedges), unless `checked` says the words are meant."""
     problems = mobile_mod.reply_problems(text)
     if problems:
         for problem in problems:
             print(f"not sent: {problem}", file=sys.stderr)
         return 2
+    hedges = mobile_mod.reply_hedges(text)
+    if hedges and not checked:
+        print(f"not sent: the reply guesses ({', '.join(hedges)}). Say what a test or a log showed, with its "
+              "source, and the one next test. Send it with --checked only when the words are meant.", file=sys.stderr)
+        return 3
     if mobile_mod.reply(mobile_mod.Store(), msg_id, text):
         print(f"replied to {msg_id}")
         return 0
@@ -3146,6 +3152,8 @@ def main() -> None:
     reply_parser = sub.add_parser("reply", help="answer a message from the phone app; the app shows it under the message")
     reply_parser.add_argument("id", help="the message id from the /head-jeeves phone event")
     reply_parser.add_argument("text", nargs="+", help="one or two plain lines, at most 300 characters, no markdown")
+    reply_parser.add_argument("--checked", action="store_true",
+                              help="send a reply with probably, likely or my guess in it: the words are meant")
     say_parser = sub.add_parser("say", help="Head Jeeves writes one line to the phone app's thread himself, not as an answer")
     say_parser.add_argument("text", nargs="+", help="one line")
     mobile_parser = sub.add_parser("mobile", help="the phone app: passkey-allow opens a 15 minute passkey window, signout ends every sign-in, audit prints 7 days")
@@ -3207,7 +3215,7 @@ def main() -> None:
     elif args.command == "snapshot":
         cmd_snapshot(Path(args.out) if args.out else None)
     elif args.command == "reply":
-        sys.exit(cmd_reply(args.id, " ".join(args.text)))
+        sys.exit(cmd_reply(args.id, " ".join(args.text), args.checked))
     elif args.command == "say":
         sys.exit(cmd_say(" ".join(args.text)))
     elif args.command == "mobile":

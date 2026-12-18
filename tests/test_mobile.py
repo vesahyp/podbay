@@ -231,3 +231,16 @@ def test_podbay_reply_refuses_and_stores_nothing(monkeypatch, capsys):
     assert app_mod.cmd_reply("1", "**Done**") == 2 and calls == []
     assert "no markdown" in capsys.readouterr().err
     assert app_mod.cmd_reply("1", "Done, the board line has the link.") == 0 and len(calls) == 1
+
+
+def test_a_reply_that_guesses_is_held_until_rewritten(monkeypatch, capsys):
+    from podbay import app as app_mod
+    assert mobile.reply_hedges("Most likely the cable. Probably. LIKELY, my guess is HDCP") == ["most likely", "probably", "likely", "my guess"]
+    assert mobile.reply_hedges("The log shows exit 1; a session is testing it.") == []
+    assert mobile.reply_hedges("unlikely") == []
+    calls = []
+    monkeypatch.setattr(app_mod.mobile_mod, "reply", lambda *a: calls.append(a) or True)
+    monkeypatch.setattr(app_mod.mobile_mod, "Store", lambda: None)
+    assert app_mod.cmd_reply("1", "It is probably the cable.") == 3 and calls == []
+    assert "guesses (probably)" in capsys.readouterr().err
+    assert app_mod.cmd_reply("1", "It is probably the cable.", checked=True) == 0 and len(calls) == 1

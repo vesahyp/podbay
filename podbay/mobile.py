@@ -15,7 +15,8 @@ call goes out from the Mac; nothing comes in.
 - `podbay reply <id> <text>`: Head Jeeves' answer, shown under the
   message in the app. It refuses a reply over REPLY_MAX_CHARS and any
   markdown (reply_problems): the user reads it on the phone, and the
-  detail belongs on the board line or its page.
+  detail belongs on the board line or its page. It warns on a guess
+  ("probably", "likely", reply_hedges) and sends it only with --checked.
 - Push: when the app saves a Web Push subscription, the next poll hands
   it as JSON on stdin to `podbay config mobile-push-command`, the command
   that registers a device with whatever sends the pushes. `podbay notify
@@ -336,6 +337,22 @@ def reply_problems(text: str) -> list[str]:
     if found:
         problems.append("no markdown in a reply: it has " + ", ".join(found) + ". Write plain sentences")
     return problems
+
+
+# Words that give a cause as a guess. A fault reply says what a test or a
+# log showed, with its source, and the next test; `podbay reply` warns on
+# these and sends nothing until the reply is rewritten or sent --checked.
+_HEDGES = re.compile(r"\b(most likely|probably|likely|my guess)\b", re.I)
+
+
+def reply_hedges(text: str) -> list[str]:
+    """The guessing words in a reply, lower case, in order, each once."""
+    seen: list[str] = []
+    for match in _HEDGES.finditer(text):
+        word = match.group(1).lower()
+        if word not in seen:
+            seen.append(word)
+    return seen
 
 
 def reply(store: Store, msg_id: str, text: str) -> bool:
