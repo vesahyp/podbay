@@ -114,7 +114,9 @@ podbay/
                       Head Jeeves' headlines.json; a line whose session
                       stopped is marked stale and Head Jeeves hears of it; an
                       order:<slug> entry (an open order) is never shown, and
-                      one open over 24 h reaches Head Jeeves once
+                      one open over 24 h reaches Head Jeeves once; a
+                      decision or shipped entry without `was` and `now`
+                      stays off the board, and he hears of it once
   snapshot.py       `podbay snapshot`: state.json, what both boards show
                       (board lines with ids, machine, accounts, nightly
                       cells from cronrun's history, clavesa run timings by

@@ -56,6 +56,13 @@ KINDS = ("decision", "shipped", "progress")
 STALE_IDLE = timedelta(minutes=30)
 # What the screen already told Head Jeeves: {line key: why}.
 STALE_TOLD_PATH = STATE_DIR / "stale-told.json"
+# A decision or shipped line says what changed: `was` (before) and `now`
+# (after), one short sentence each, shown under the line. An entry of
+# these kinds without both stays off the board, and Head Jeeves hears of
+# it once (incomplete_lines), so a vague line never reaches the user.
+WAS_NOW_KINDS = ("decision", "shipped")
+# What the screen already told Head Jeeves about: [line key, ...].
+INCOMPLETE_TOLD_PATH = STATE_DIR / "incomplete-told.json"
 # The sections in order: Head Jeeves' kinds, plus the finished sessions he
 # has not written a line for yet.
 _BUCKETS = (*KINDS, "finished")
@@ -125,6 +132,40 @@ def load_headlines(path: Path | None = None) -> tuple[dict[str, dict], str | Non
     if not isinstance(data, dict):
         return {}, f"{path}: expected an object keyed by session id"
     return {str(k): v for k, v in data.items() if isinstance(v, dict) and isinstance(v.get("text"), str)}, None
+
+
+def lacks_was_now(headline: dict) -> bool:
+    """A decision or shipped entry without a non-empty `was` and `now`."""
+    if headline.get("kind") not in WAS_NOW_KINDS:
+        return False
+    return not all(isinstance(headline.get(f), str) and headline[f].strip() for f in ("was", "now"))
+
+
+def incomplete_lines(headlines: dict[str, dict]) -> list[dict]:
+    """Every entry the board leaves off for want of `was` or `now`, each
+    {key, kind, text}. A tested shipped entry is done and not listed."""
+    return [{"key": key, "kind": h["kind"], "text": clean_line(h["text"], 2 * LINE_CHARS)}
+            for key, h in headlines.items() if lacks_was_now(h) and not h.get("tested")]
+
+
+def load_incomplete_told(path: Path | None = None) -> set[str]:
+    try:
+        data = json.loads((path or INCOMPLETE_TOLD_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {str(k) for k in data} if isinstance(data, list) else set()
+
+
+def save_incomplete_told(told: set[str], path: Path | None = None) -> None:
+    path = path or INCOMPLETE_TOLD_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(sorted(told)) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _was_now(headline: dict | None) -> dict:
+    return {f: clean_line(str((headline or {}).get(f) or ""), LINE_CHARS) or None for f in ("was", "now")}
 
 
 def _headline(session: dict, headlines: dict[str, dict]) -> dict | None:
@@ -233,6 +274,8 @@ def _classify(session: dict, headline: dict | None, now: datetime) -> str | None
     state = session.get("state")
     if headline:
         kind = headline.get("kind")
+        if lacks_was_now(headline):
+            return None  # no was and now: off the board until Head Jeeves adds them
         if kind == "shipped" and headline.get("tested"):
             return None  # the user has tested it
         if kind == "decision" and state not in (NEEDS_YOU, STALLED, DUE):
@@ -445,7 +488,7 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
                 "asks": asks_user(s.get("waiting_on"))}
         if headline and headline.get("text"):
             item.update(text=clean_line(headline["text"], 2 * LINE_CHARS), link=headline.get("link"), steps=headline.get("steps"),
-                        full=full_text(headline["text"]))
+                        full=full_text(headline["text"]), **(_was_now(headline) if kind in WAS_NOW_KINDS else {}))
             stale = _stale(s, kind, now) if kind in ("progress", "decision") else None
             if stale:
                 _mark_stale(item, *stale)
@@ -461,6 +504,8 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
     # A shipped line outlives its session until tested, for SHIPPED_DAYS at most.
     live = {s.get("session_id") for s in sessions} | {s.get("short_id") for s in sessions}
     for key, headline in headlines.items():
+        if lacks_was_now(headline):
+            continue
         if key not in live and headline.get("kind") == "decision" and headline.get("text"):
             # A decision no live session owns (Head Jeeves' own, or an ended
             # session's) stays until Head Jeeves deletes the entry. Replies
@@ -470,7 +515,7 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
                     "when": "", "options": _options(headline), "asks": True,
                     "text": clean_line(headline["text"], 2 * LINE_CHARS),
                     "link": headline.get("link"), "steps": headline.get("steps"),
-                    "full": full_text(headline["text"])}
+                    "full": full_text(headline["text"]), **_was_now(headline)}
             if not key.startswith("decision:"):
                 _mark_stale(item, "ended", "the session has ended")  # keyed by a session that is gone
             found["decision"].append(item)
@@ -482,5 +527,5 @@ def collect(payload: dict, now: datetime | None = None, headlines: dict[str, dic
                                      "project": str(headline["repo"]), "when": "", "options": [], "asks": False,
                                      "text": clean_line(headline["text"], 2 * LINE_CHARS),
                                      "link": headline.get("link"), "steps": headline.get("steps"),
-                                     "full": full_text(headline["text"])})
+                                     "full": full_text(headline["text"]), **_was_now(headline)})
     return found

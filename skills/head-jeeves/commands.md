@@ -92,11 +92,14 @@ worktree beside the repo (`<repo>-<branch>`) counts as a repo of its own.
 
 An entry, for example `"3f2a...": {"kind": "shipped", "repo": "sora", "at":
 "2026-10-03T19:40", "text": "Six improvements to the race screen are live",
+"was": "The lap counter stayed at 1.", "now": "It counts every lap.",
 "link": "https://example.github.io/sora/", "steps": ["Start a race and
 check the lap counter"]}`.
 
 - `kind` is `decision`, `shipped` or `progress`; `queued`, `order` and
-  any other kind stay off the board. `text` is required; `link`, `steps`,
+  any other kind stay off the board. `text` is required, and `was` and
+  `now` on a decision or shipped entry: without them podbay keeps it off
+  the board and sends you one event. `link`, `steps`,
   `repo`, `at`, `options` (two to four answer buttons on a decision) and
   `pushed: true` are optional.
 - Keep `tested` when you rewrite: the user's Tested button writes it.

@@ -262,7 +262,7 @@ def test_read_spend_json_and_runs_json_cache_apart(tmp_path):
 def test_build_lines_and_options():
     session = {"session_id": "s1", "short_id": "s1", "name": "sora-laps", "tab": "6", "repo": "sora", "state": "needs_you",
                "age_seconds": 60, "has_transcript": True, "waiting_on": {"kind": "question_text", "detail": "Start line or checkpoint?"}}
-    headlines = {"s1": {"kind": "decision", "text": "Count laps from the start line or the first checkpoint?",
+    headlines = {"s1": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Count laps from the start line or the first checkpoint?",
                         "options": ["Start line", "First checkpoint"]}}
     state = snapshot.build(payload={"sessions": [session]}, headlines=headlines, quota_payload=None, health=None,
                            power=None, docker_up=None, agents=[], crontab_text=CRONTAB, cron_dir=None, runs_json=None,

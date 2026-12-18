@@ -440,6 +440,10 @@ async def main() -> int:
             check("board: a second tap folds it again", await long_card.locator(".line").inner_text() == folded_text)
             short = page.locator("#line-shipped\\:fixture-login .fold")
             check("board: a line that is not cut has no fold", await short.count() == 0)
+            login = page.locator("#line-shipped\\:fixture-login dl.wasnow")
+            check("board: a shipped line shows was and now under it",
+                  await login.count() == 1 and "Was" in await login.inner_text() and "Sign-in sends a one-time code" in await login.inner_text())
+            check("board: a decision shows was and now under it", await page.locator(".card.ask dl.wasnow").count() == 1)
         reply = page.locator("button.thr").first
         if await reply.count():
             await reply.click()

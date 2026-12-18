@@ -108,6 +108,7 @@ def board_part(payload: dict, now: datetime, headlines: dict[str, dict]) -> tupl
                 "when": item.get("when") or "", "options": item.get("options") or [],
                 "asks": bool(item.get("asks")),
                 "stale": item.get("stale"),
+                "was": item.get("was"), "now": item.get("now"),
                 # The whole text, only when the folded text is shorter: the app unfolds on a tap.
                 "full": full if full and full != item["text"] else None,
             })

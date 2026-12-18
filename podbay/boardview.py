@@ -101,6 +101,13 @@ def _text_style(item: dict) -> str:
     return WAITING_ORANGE if item.get("asks") else FG
 
 
+def _was_now(t: Text, item: dict) -> None:
+    """What changed, under a decision or shipped line: was, then now."""
+    for label in ("was", "now"):
+        if item.get(label):
+            t.append(f"  {label.capitalize()}: {item[label]}\n", style=DIM)
+
+
 def _board(t: Text, sections: dict) -> None:
     decisions = sections.get("decision") or []
     _heading(t, "Decisions for you", len(decisions), AMBER)
@@ -109,6 +116,7 @@ def _board(t: Text, sections: dict) -> None:
     for d in decisions:
         _line_head(t, d)
         t.append(f"  {d.get('text')}\n", style=_text_style(d))
+        _was_now(t, d)
         if d.get("options"):
             t.append("  " + "  ".join(f"[{o}]" for o in d["options"]) + "\n", style=AMBER)
         if d.get("link"):
@@ -120,6 +128,7 @@ def _board(t: Text, sections: dict) -> None:
     for n, d in enumerate(shipped, 1):
         _line_head(t, d)
         t.append(f"  {d.get('text')}\n", style=_text_style(d))
+        _was_now(t, d)
         if d.get("link"):
             t.append(f"  {d['link']}\n", style=AMBER)
         for i, step in enumerate(d.get("steps") or [], 1):

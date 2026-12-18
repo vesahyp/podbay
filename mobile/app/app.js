@@ -335,6 +335,11 @@
   function steps(list) {
     return list && list.length ? '<ol class="steps">' + list.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol>" : "";
   }
+  // What changed, under a decision or shipped line: was, then now.
+  function wasNow(d) {
+    if (!d.was && !d.now) return "";
+    return '<dl class="wasnow">' + (d.was ? "<dt>Was</dt><dd>" + esc(d.was) + "</dd>" : "") + (d.now ? "<dt>Now</dt><dd>" + esc(d.now) + "</dd>" : "") + "</dl>";
+  }
   function head(item) {
     var t = item.target && item.target.indexOf(item.project) >= 0 ? item.target.replace(item.project, "").trim() : "";
     return '<div class="repo">' + esc(item.project) + (t ? '<span class="t">' + esc(t) + "</span>" : "") + "</div>";
@@ -351,12 +356,12 @@
   function board(s) {
     var sec = s.board.sections || {};
     var ask = (sec.decision || []).map(function (d) {
-      return '<article class="card ask' + (d.asks ? " waiting" : "") + '" id="line-' + esc(d.id) + '">' + head(d) + lineBody(d) +
+      return '<article class="card ask' + (d.asks ? " waiting" : "") + '" id="line-' + esc(d.id) + '">' + head(d) + lineBody(d) + wasNow(d) +
         lineThread(d.id) + '<div class="row">' + (d.options || []).map(function (o) { return '<button class="btn opt" type="button" data-reply="' + esc(d.id) + '" data-option="' + esc(o) + '">' + esc(o) + "</button>"; }).join("") +
         replyBtn(d.id, (d.options || []).length ? "Other" : "Answer") + "</div></article>";
     });
     var test = (sec.shipped || []).filter(function (d) { return !app.tested[d.id]; }).map(function (d) {
-      return '<article class="card' + (d.asks ? " waiting" : "") + '" id="line-' + esc(d.id) + '">' + head(d) + lineBody(d) + steps(d.steps) +
+      return '<article class="card' + (d.asks ? " waiting" : "") + '" id="line-' + esc(d.id) + '">' + head(d) + lineBody(d) + wasNow(d) + steps(d.steps) +
         lineThread(d.id) + '<div class="row">' + '<button class="btn opt" type="button" data-tested="' + esc(d.id) + '">Tested</button>' + replyBtn(d.id, "Works", "Works") + replyBtn(d.id, "Found a fault", "Found a fault: ") + replyBtn(d.id) + "</div></article>";
     });
     var done = (sec.finished || []).map(function (d) {

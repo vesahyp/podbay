@@ -416,6 +416,13 @@ def hal_order_overdue(order: dict) -> str:
             f"\"{order['text']}\" Its check: {check}. Run the check; delete the entry only when it passes.")
 
 
+def hal_incomplete_line(line: dict) -> str:
+    """A decision or shipped entry the board leaves off: no was or now
+    (board.incomplete_lines)."""
+    return (f"The {line['kind']} line \"{line['text']}\" is off the board: it has no was or now. Add both to "
+            f"the entry {line['key']} in headlines.json, one short sentence each: what it was before, what it is now.")
+
+
 def hal_question(title: str) -> str:
     return f"{title} has a question for Head Jeeves."
 

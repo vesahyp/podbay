@@ -8,6 +8,8 @@
    "decision": [
     {
      "id": "fixture-decision",
+     "was": "Bookings with a day-first date fail to import.",
+     "now": "Both fixes are tested on a copy; you choose which one ships.",
      "project": "ledger",
      "target": "#3 ledger",
      "text": "Rewrite the CSV reader, or patch the date parsing only?",
@@ -24,6 +26,8 @@
    "shipped": [
     {
      "id": "shipped:fixture-login",
+     "was": "Sign-in asked for a password.",
+     "now": "Sign-in sends a one-time code by email.",
      "project": "meadow",
      "target": "meadow (session ended)",
      "text": "The new sign-in page is live at https://meadow.example/",
@@ -38,6 +42,8 @@
     },
     {
      "id": "shipped:fixture-import",
+     "was": "The import read two of the three supplier files.",
+     "now": "It reads all three.",
      "project": "ledger",
      "target": "ledger (session ended)",
      "text": "The booking import now reads all three supplier files, matches each row to its customer by email and phone, and sends one summary mail per customer instead of one per row. Rows that cannot be matched are listed in a new Unmatched tab with the reason, so nothing is dropped without a trace. The nightly run takes about\u2026",

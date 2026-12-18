@@ -1383,6 +1383,7 @@ class PodbayApp(App):
             self._tell_stale_lines(state)
             self._tell_overdue_orders()
             self._show_mac_steps()
+            self._tell_incomplete_lines()
             if self._mobile_uploader is not None and self._mobile_uploader.tick(state):
                 log.debug("mobile snapshot uploaded")
         except Exception:  # noqa: BLE001 -- the phone's view must never take the TUI down
@@ -1425,6 +1426,26 @@ class PodbayApp(App):
                 keep[order["key"]]["told"] = True
         if keep != told:
             board.save_orders_told(keep)
+
+    def _tell_incomplete_lines(self) -> None:
+        """One event to Head Jeeves for each decision or shipped entry the
+        board leaves off for want of `was` and `now`, once per entry."""
+        if not self._head_jeeves or self._quitting:
+            return
+        headlines, err = board.load_headlines()
+        if err is not None:
+            return
+        told = board.load_incomplete_told()
+        lines = board.incomplete_lines(headlines)
+        keep = told & {line["key"] for line in lines}
+        for line in lines:
+            if line["key"] in keep:
+                continue
+            if self.call_from_thread(self._send_to_head_jeeves,
+                                     voice.head_jeeves_event(line["key"], voice.hal_incomplete_line(line))):
+                keep.add(line["key"])
+        if keep != told:
+            board.save_incomplete_told(keep)
 
     def _show_mac_steps(self) -> None:
         """Show the open Mac steps once, when the Mac is next in use: a

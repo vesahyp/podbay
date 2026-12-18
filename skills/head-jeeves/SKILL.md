@@ -123,8 +123,8 @@ to an earlier one. Each line and reply:
 
 - One plain sentence, no markdown, no session names, no terminal numbers,
   at most about 150 characters on the board; detail goes behind the link.
-- A fix is reported as what it does: the behaviour before, the behaviour
-  after, and the rule that changed.
+- A `decision` or `shipped` entry needs `was` and `now`, one short sentence
+  each, shown under the line; podbay keeps it off the board without them.
 - Shipped work is "ready for you to test", never "done", with the full
   `https://` URL that you opened yourself first, and how it was tested in
   business terms. `steps` hold only what needs the user's own eyes.

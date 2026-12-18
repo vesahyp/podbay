@@ -60,13 +60,13 @@ def test_head_jeeves_headlines_win_and_stale_questions_drop():
                  state="needs_you", last_text="Goal: publish."),
     ]}
     headlines = {
-        "s-sora": {"kind": "shipped", "text": "Six improvements live", "link": "https://vesahyp.github.io/sora",
+        "s-sora": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Six improvements live", "link": "https://vesahyp.github.io/sora",
                    "steps": ["Open the page on the phone", "Start a race and watch the lap counter"]},
-        "s-ux": {"kind": "decision", "text": "Gallery or list?"},  # answered already: the session works again
-        "s-96": {"kind": "decision", "text": "Publish Räkkä on itch.io now?", "repo": "hoyry", "options": ["Yes", "Wait"]},
-        "gone": {"kind": "shipped", "text": "Stats board live", "link": "https://podbay.tienoo.com/stats/",
+        "s-ux": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Gallery or list?"},  # answered already: the session works again
+        "s-96": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Publish Räkkä on itch.io now?", "repo": "hoyry", "options": ["Yes", "Wait"]},
+        "gone": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Stats board live", "link": "https://podbay.tienoo.com/stats/",
                  "repo": "podbay", "at": "2026-10-03T12:00"},
-        "old": {"kind": "shipped", "text": "Yesterday's work", "repo": "keitos", "at": "2026-09-20"},
+        "old": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Yesterday's work", "repo": "keitos", "at": "2026-09-20"},
     }
     found = _by_id(board.collect(payload, NOW, headlines))
     assert found["decision"]["s-96"]["project"] == "hoyry" and found["decision"]["s-96"]["options"] == ["Yes", "Wait"]
@@ -115,9 +115,9 @@ def test_mac_name_drops_the_owner(monkeypatch):
 
 def test_shipped_line_stays_until_tested_or_seven_days():
     headlines = {
-        "a": {"kind": "shipped", "text": "Yesterday", "repo": "sora", "at": "2026-10-02T12:00"},
-        "b": {"kind": "shipped", "text": "Tested already", "repo": "sora", "at": "2026-10-03T12:00", "tested": "2026-10-03T13:00"},
-        "c": {"kind": "shipped", "text": "Too old", "repo": "sora", "at": "2026-09-20T12:00"},
+        "a": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Yesterday", "repo": "sora", "at": "2026-10-02T12:00"},
+        "b": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Tested already", "repo": "sora", "at": "2026-10-03T12:00", "tested": "2026-10-03T13:00"},
+        "c": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Too old", "repo": "sora", "at": "2026-09-20T12:00"},
     }
     found = _by_id(board.collect({"sessions": []}, NOW, headlines))
     assert list(found["shipped"]) == ["shipped:a"]
@@ -125,8 +125,8 @@ def test_shipped_line_stays_until_tested_or_seven_days():
 
 def test_decision_without_a_live_session_stays_with_options_for_head_jeeves():
     headlines = {
-        "decision:databricks": {"kind": "decision", "text": "Sign in to Databricks?", "options": ["Now", "Later"]},
-        "ended-session-id": {"kind": "decision", "text": "Approve the push?", "repo": "sora"},
+        "decision:databricks": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Sign in to Databricks?", "options": ["Now", "Later"]},
+        "ended-session-id": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Approve the push?", "repo": "sora"},
     }
     found = _by_id(board.collect({"sessions": []}, NOW, headlines))
     item = found["decision"]["decision:databricks"]
@@ -137,8 +137,8 @@ def test_decision_without_a_live_session_stays_with_options_for_head_jeeves():
 
 def test_mark_tested_writes_the_field_and_takes_the_line_off(tmp_path):
     path = tmp_path / "headlines.json"
-    path.write_text('{"abcdef123": {"kind": "shipped", "text": "Live", "repo": "sora", "at": "2026-10-03T12:00"},'
-                    ' "q": {"kind": "decision", "text": "Q?"}}')
+    path.write_text('{"abcdef123": {"kind": "shipped", "was": "It was off.", "now": "It is on.", "text": "Live", "repo": "sora", "at": "2026-10-03T12:00"},'
+                    ' "q": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Q?"}}')
     assert board.mark_tested("shipped:abcdef123", path, datetime(2026, 10, 3, 14, 0))
     assert json.loads(path.read_text())["abcdef123"]["tested"] == "2026-10-03T14:00:00"
     assert not board.mark_tested("shipped:nothing", path)
@@ -170,10 +170,10 @@ def test_a_line_over_a_session_that_stopped_is_stale_and_listed_for_head_jeeves(
         "s-fresh": {"kind": "progress", "text": "Just finished a step"},
         "s-work": {"kind": "progress", "text": "Long build running"},
         "s-lim": {"kind": "progress", "text": "Halfway through the migration"},
-        "s-ask": {"kind": "decision", "text": "Sign in to Databricks in your browser?"},  # waits idle by design
+        "s-ask": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Sign in to Databricks in your browser?"},  # waits idle by design
         "s-gone": {"kind": "progress", "text": "Rewriting the rules", "repo": "jeeves"},
-        "s-gone-ask": {"kind": "decision", "text": "Approve the push?"},
-        "decision:own": {"kind": "decision", "text": "Head Jeeves' own question"},
+        "s-gone-ask": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Approve the push?"},
+        "decision:own": {"kind": "decision", "was": "It was off.", "now": "It is on.", "text": "Head Jeeves' own question"},
     }
     found = board.collect(payload, NOW, headlines)
     by = _by_id(found)
