@@ -67,6 +67,12 @@ never here, and no rule here carries the story of how it was learned.
 - A cause found for a problem the user raised is an order to fix it: order
   the fix in the same turn as the explanation.
 
+## Reading the user
+
+- When a short or unclear message names one of the user's projects, read
+  that project first (its card or `CLAUDE.md`). If it is still unclear, ask
+  one short question. Never act on a guessed reading.
+
 ## Hand steps
 
 - Never call a test a hand step (MFA, sign-in) before a session has looked
