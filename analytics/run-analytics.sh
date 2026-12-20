@@ -67,6 +67,10 @@ rc=0
     failed="podbay-traffic"
   fi
   clavesa pipeline run podbay-mobile-traffic || failed="${failed:+$failed, }podbay-mobile-traffic"
+  # Google Search Console rows of podbay.tienoo.com and app.podbay.tienoo.com,
+  # read from the tienoo.com domain property (pipeline search; clavesa-dev
+  # docs/cookbook/search-console.md, "One domain property, several sites").
+  clavesa pipeline run search || failed="${failed:+$failed, }search"
   if [ -z "$failed" ]; then
     echo "=== done OK ==="
     echo "$(date '+%F %T %z')  OK" > "$STATUS"

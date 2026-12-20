@@ -1,0 +1,36 @@
+{
+  "title": "podbay.tienoo.com",
+  "controls": [
+    {
+      "name": "tr",
+      "type": "time_range",
+      "label": "Date range",
+      "default": "now-90d"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "per_day",
+      "dir": "podbay-traffic",
+      "sql": "SELECT CAST(day AS DATE) AS x, SUM(sessions) AS sessions, SUM(visitors) AS visitors FROM clavesa_podbay_traffic__podbay_traffic.daily WHERE TRUE AND day BETWEEN CAST(substr({{tr.start}}, 1, 10) AS DATE) AND CAST(substr({{tr.end}}, 1, 10) AS DATE) GROUP BY CAST(day AS DATE) ORDER BY x"
+    }
+  ],
+  "widgets": [
+    {
+      "id": "sessions-visitors",
+      "type": "bar_line",
+      "title": "Sessions (bars) and visitors (line) per day, no bots",
+      "dataset": "per_day",
+      "x_field": "x",
+      "y_field": "sessions",
+      "line_field": "visitors",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "headline": true
+    }
+  ]
+}

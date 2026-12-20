@@ -1,0 +1,96 @@
+{
+  "title": "Google search: podbay.tienoo.com",
+  "controls": [
+    {
+      "name": "tr",
+      "type": "time_range",
+      "label": "Date range",
+      "default": "now-90d"
+    }
+  ],
+  "datasets": [
+    {
+      "name": "per_day",
+      "dir": "search",
+      "sql": "SELECT date AS x, SUM(clicks) AS clicks, SUM(impressions) AS impressions FROM clavesa_podbay_traffic__search.search_console WHERE grain = 'page' AND date BETWEEN CAST(substr({{tr.start}}, 1, 10) AS DATE) AND CAST(substr({{tr.end}}, 1, 10) AS DATE) GROUP BY date ORDER BY date"
+    },
+    {
+      "name": "top_queries",
+      "dir": "search",
+      "sql": "SELECT query AS x, SUM(impressions) AS y FROM clavesa_podbay_traffic__search.search_console WHERE grain = 'query' AND date BETWEEN CAST(substr({{tr.start}}, 1, 10) AS DATE) AND CAST(substr({{tr.end}}, 1, 10) AS DATE) GROUP BY query ORDER BY y DESC, query LIMIT 10"
+    },
+    {
+      "name": "top_pages",
+      "dir": "search",
+      "sql": "SELECT regexp_replace(page, '^https?://[^/]+', '') AS x, SUM(impressions) AS y FROM clavesa_podbay_traffic__search.search_console WHERE grain = 'page' AND date BETWEEN CAST(substr({{tr.start}}, 1, 10) AS DATE) AND CAST(substr({{tr.end}}, 1, 10) AS DATE) GROUP BY 1 ORDER BY y DESC, x LIMIT 10"
+    },
+    {
+      "name": "position",
+      "dir": "search",
+      "sql": "SELECT date AS x, SUM(position * impressions) / NULLIF(SUM(impressions), 0) AS y FROM clavesa_podbay_traffic__search.search_console WHERE grain = 'page' AND date BETWEEN CAST(substr({{tr.start}}, 1, 10) AS DATE) AND CAST(substr({{tr.end}}, 1, 10) AS DATE) GROUP BY date ORDER BY date"
+    }
+  ],
+  "widgets": [
+    {
+      "id": "clicks-impressions",
+      "type": "bar_line",
+      "title": "Google clicks (bars) and impressions (line) per day",
+      "dataset": "per_day",
+      "x_field": "x",
+      "y_field": "clicks",
+      "line_field": "impressions",
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 4
+      },
+      "headline": true
+    },
+    {
+      "id": "top-queries",
+      "type": "bar",
+      "title": "Top 10 Google queries by impressions",
+      "dataset": "top_queries",
+      "x_field": "x",
+      "y_field": "y",
+      "horizontal": true,
+      "layout": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      },
+      "headline": true
+    },
+    {
+      "id": "top-pages",
+      "type": "bar",
+      "title": "Top 10 pages in Google by impressions",
+      "dataset": "top_pages",
+      "x_field": "x",
+      "y_field": "y",
+      "horizontal": true,
+      "layout": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 5
+      }
+    },
+    {
+      "id": "position",
+      "type": "line",
+      "title": "Average position per day (weighted by impressions)",
+      "dataset": "position",
+      "x_field": "x",
+      "y_field": "y",
+      "layout": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 4
+      }
+    }
+  ]
+}
