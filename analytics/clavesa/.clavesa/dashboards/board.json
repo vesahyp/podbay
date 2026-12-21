@@ -1,0 +1,489 @@
+{
+  "title": "podbay.tienoo.com board",
+  "datasets": [
+    {
+      "name": "days",
+      "dir": "podbay-traffic",
+      "sql": "SELECT days.day AS x, COALESCE(c.sessions, 0) AS sessions, CASE WHEN date_sub(days.day, 30) >= days.f THEN COALESCE(p.sessions, 0) END AS prev_sessions, COALESCE(c.bot_sessions, 0) AS crawler_sessions, c.dur_p50 AS median_s, c.dur_p75 AS p75_s, c.lcp_p75 AS lcp_p75_ms, c.inp_p75 AS inp_p75_ms, c.cls_p75 AS cls_p75, COALESCE(e.converted, 0) AS converted, COALESCE(e.engaged, 0) AS engaged, COALESCE(e.bounced, 0) AS bounced, COALESCE(e.on_a_mac, 0) AS on_a_mac, COALESCE(e.first_visit, 0) AS first_visit, COALESCE(e.returning, 0) AS returning FROM (SELECT explode(sequence(date_sub(m.d, 29), m.d)) AS day, m.f AS f FROM (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m) days LEFT JOIN (SELECT CAST(day AS DATE) AS day, SUM(sessions) AS sessions, SUM(visitors) AS visitors, SUM(bot_sessions) AS bot_sessions, MAX(dur_p50) AS dur_p50, MAX(dur_p75) AS dur_p75, MAX(lcp_p75) AS lcp_p75, MAX(inp_p75) AS inp_p75, MAX(cls_p75) AS cls_p75 FROM clavesa_podbay_traffic__podbay_traffic.daily GROUP BY CAST(day AS DATE)) c ON c.day = days.day LEFT JOIN (SELECT CAST(day AS DATE) AS day, SUM(sessions) AS sessions, SUM(visitors) AS visitors, SUM(bot_sessions) AS bot_sessions, MAX(dur_p50) AS dur_p50, MAX(dur_p75) AS dur_p75, MAX(lcp_p75) AS lcp_p75, MAX(inp_p75) AS inp_p75, MAX(cls_p75) AS cls_p75 FROM clavesa_podbay_traffic__podbay_traffic.daily GROUP BY CAST(day AS DATE)) p ON p.day = date_sub(days.day, 30) LEFT JOIN (SELECT CAST(day AS DATE) AS day, SUM(CASE WHEN dim = 'outcome' AND key = 'converted' THEN sessions END) AS converted, SUM(CASE WHEN dim = 'outcome' AND key = 'engaged' THEN sessions END) AS engaged, SUM(CASE WHEN dim = 'outcome' AND key = 'bounced' THEN sessions END) AS bounced, SUM(CASE WHEN dim = 'os' AND key = 'macOS' THEN sessions END) AS on_a_mac, SUM(CASE WHEN dim = 'visit' AND key = 'new' THEN sessions END) AS first_visit, SUM(CASE WHEN dim = 'visit' AND key = 'returning' THEN sessions END) AS returning FROM clavesa_podbay_traffic__podbay_traffic.breakdowns GROUP BY CAST(day AS DATE)) e ON e.day = days.day ORDER BY x"
+    },
+    {
+      "name": "visitors",
+      "dir": "podbay-traffic",
+      "sql": "SELECT CAST(r.day AS DATE) AS x, SUM(r.visitors_30d) AS visitors_30d FROM clavesa_podbay_traffic__podbay_traffic.rollup r, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(r.day AS DATE) > date_sub(m.d, 30) GROUP BY CAST(r.day AS DATE) ORDER BY x"
+    },
+    {
+      "name": "sources",
+      "dir": "podbay-traffic",
+      "sql": "SELECT days.day AS x, COALESCE(b.direct, 0) AS direct, COALESCE(b.github, 0) AS github, COALESCE(b.search, 0) AS search, COALESCE(b.social, 0) AS social, COALESCE(b.other_sites, 0) AS other_sites FROM (SELECT explode(sequence(date_sub(m.d, 29), m.d)) AS day, m.f AS f FROM (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m) days LEFT JOIN (SELECT CAST(day AS DATE) AS day, SUM(CASE WHEN dim = 'referrer' AND CASE WHEN key = 'direct' THEN 'direct' WHEN key RLIKE '(^|[.])github[.]com$' THEN 'github' WHEN key RLIKE 'google[.]|bing[.]com|duckduckgo|yandex|ecosia|baidu|startpage|search[.]brave|kagi[.]com|search' THEN 'search' WHEN key RLIKE '(^|[.])t[.]co$|(^|[.])x[.]com$|twitter|reddit|ycombinator|lobste[.]rs|linkedin|facebook|mastodon|bsky|threads[.]|slack|discord|t[.]me$' THEN 'social' ELSE 'other_sites' END = 'direct' THEN sessions END) AS direct, SUM(CASE WHEN dim = 'referrer' AND CASE WHEN key = 'direct' THEN 'direct' WHEN key RLIKE '(^|[.])github[.]com$' THEN 'github' WHEN key RLIKE 'google[.]|bing[.]com|duckduckgo|yandex|ecosia|baidu|startpage|search[.]brave|kagi[.]com|search' THEN 'search' WHEN key RLIKE '(^|[.])t[.]co$|(^|[.])x[.]com$|twitter|reddit|ycombinator|lobste[.]rs|linkedin|facebook|mastodon|bsky|threads[.]|slack|discord|t[.]me$' THEN 'social' ELSE 'other_sites' END = 'github' THEN sessions END) AS github, SUM(CASE WHEN dim = 'referrer' AND CASE WHEN key = 'direct' THEN 'direct' WHEN key RLIKE '(^|[.])github[.]com$' THEN 'github' WHEN key RLIKE 'google[.]|bing[.]com|duckduckgo|yandex|ecosia|baidu|startpage|search[.]brave|kagi[.]com|search' THEN 'search' WHEN key RLIKE '(^|[.])t[.]co$|(^|[.])x[.]com$|twitter|reddit|ycombinator|lobste[.]rs|linkedin|facebook|mastodon|bsky|threads[.]|slack|discord|t[.]me$' THEN 'social' ELSE 'other_sites' END = 'search' THEN sessions END) AS search, SUM(CASE WHEN dim = 'referrer' AND CASE WHEN key = 'direct' THEN 'direct' WHEN key RLIKE '(^|[.])github[.]com$' THEN 'github' WHEN key RLIKE 'google[.]|bing[.]com|duckduckgo|yandex|ecosia|baidu|startpage|search[.]brave|kagi[.]com|search' THEN 'search' WHEN key RLIKE '(^|[.])t[.]co$|(^|[.])x[.]com$|twitter|reddit|ycombinator|lobste[.]rs|linkedin|facebook|mastodon|bsky|threads[.]|slack|discord|t[.]me$' THEN 'social' ELSE 'other_sites' END = 'social' THEN sessions END) AS social, SUM(CASE WHEN dim = 'referrer' AND CASE WHEN key = 'direct' THEN 'direct' WHEN key RLIKE '(^|[.])github[.]com$' THEN 'github' WHEN key RLIKE 'google[.]|bing[.]com|duckduckgo|yandex|ecosia|baidu|startpage|search[.]brave|kagi[.]com|search' THEN 'search' WHEN key RLIKE '(^|[.])t[.]co$|(^|[.])x[.]com$|twitter|reddit|ycombinator|lobste[.]rs|linkedin|facebook|mastodon|bsky|threads[.]|slack|discord|t[.]me$' THEN 'social' ELSE 'other_sites' END = 'other_sites' THEN sessions END) AS other_sites FROM clavesa_podbay_traffic__podbay_traffic.breakdowns GROUP BY CAST(day AS DATE)) b ON b.day = days.day ORDER BY x"
+    },
+    {
+      "name": "referring",
+      "dir": "podbay-traffic",
+      "sql": "SELECT CASE WHEN dim = 'campaign' THEN concat('campaign ', key) ELSE key END AS key, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) AND ((dim = 'referrer' AND key <> 'direct') OR dim = 'campaign') GROUP BY 1 ORDER BY sessions DESC LIMIT 12"
+    },
+    {
+      "name": "country",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'country' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY sessions DESC LIMIT 10"
+    },
+    {
+      "name": "os_outcome",
+      "dir": "podbay-traffic",
+      "sql": "SELECT split(key, '/')[0] AS os, SUM(CASE WHEN split(key, '/')[1] = 'converted' THEN sessions ELSE 0 END) AS converted, SUM(CASE WHEN split(key, '/')[1] = 'engaged' THEN sessions ELSE 0 END) AS engaged, SUM(CASE WHEN split(key, '/')[1] = 'bounced' THEN sessions ELSE 0 END) AS bounced FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'os_outcome' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY split(key, '/')[0] ORDER BY converted + engaged + bounced DESC LIMIT 7"
+    },
+    {
+      "name": "clock",
+      "dir": "podbay-traffic",
+      "sql": "SELECT CAST(split(key, '-')[1] AS INT) AS hour, element_at(array('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'), CAST(split(key, '-')[0] AS INT)) AS weekday, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'weekhour' AND CAST(day AS DATE) > date_sub(m.d, 90) GROUP BY key ORDER BY CAST(split(key, '-')[0] AS INT), hour"
+    },
+    {
+      "name": "sections",
+      "dir": "podbay-traffic",
+      "sql": "SELECT step, n AS sessions FROM (SELECT 0 AS idx, 'Visits' AS step, (SELECT SUM(sessions) FROM clavesa_podbay_traffic__podbay_traffic.daily, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30)) AS n UNION ALL SELECT 1 AS idx, 'Hero' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-hero' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 2 AS idx, 'A morning with Head Jeeves' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-morning' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 3 AS idx, 'Set up' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 4 AS idx, '1 Install podbay' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-1' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 5 AS idx, '2 Turn Head Jeeves on' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-2' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 6 AS idx, '3 Remote Control' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-3' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 7 AS idx, '4 The Claude app' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-4' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 8 AS idx, '5 Push alerts' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-5' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 9 AS idx, '6 Type sup' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-setup-6' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 10 AS idx, 'What you can say' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-say' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 11 AS idx, 'Two things only' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-phone' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 12 AS idx, 'Under the hood' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-hood' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 13 AS idx, 'Console shot' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-console' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 14 AS idx, 'Features' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-features' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 15 AS idx, 'Keys' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-keys' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 16 AS idx, 'Head Jeeves, in detail' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-head-jeeves' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 17 AS idx, 'Footer' AS step, COALESCE(SUM(CASE WHEN dim = 'cta_view' AND key = 'section-footer' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30)) ORDER BY idx"
+    },
+    {
+      "name": "scroll",
+      "dir": "podbay-traffic",
+      "sql": "SELECT step, n AS sessions FROM (SELECT 0 AS idx, 'Visits' AS step, (SELECT SUM(sessions) FROM clavesa_podbay_traffic__podbay_traffic.daily, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30)) AS n UNION ALL SELECT 1 AS idx, '25 % of the page' AS step, COALESCE(SUM(CASE WHEN dim = 'scroll' AND key = '25' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 2 AS idx, '50 % of the page' AS step, COALESCE(SUM(CASE WHEN dim = 'scroll' AND key = '50' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 3 AS idx, '75 % of the page' AS step, COALESCE(SUM(CASE WHEN dim = 'scroll' AND key = '75' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30) UNION ALL SELECT 4 AS idx, '100 % of the page' AS step, COALESCE(SUM(CASE WHEN dim = 'scroll' AND key = '100' THEN sessions END), 0) AS n FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE CAST(day AS DATE) > date_sub(m.d, 30)) ORDER BY idx"
+    },
+    {
+      "name": "cards",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'cta_displayed' AND CAST(day AS DATE) > date_sub(m.d, 30) AND key LIKE 'card-%' GROUP BY key ORDER BY sessions DESC LIMIT 12"
+    },
+    {
+      "name": "dur_bands",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'duration' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY CASE key WHEN '<10 s' THEN 0 WHEN '10-30 s' THEN 1 WHEN '30-60 s' THEN 2 WHEN '1-3 min' THEN 3 WHEN '3 min+' THEN 4 ELSE 5 END"
+    },
+    {
+      "name": "links",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key AS link, SUM(CASE WHEN dim = 'cta_click' THEN sessions ELSE 0 END) AS clicked, GREATEST(SUM(CASE WHEN dim = 'cta_displayed' THEN sessions ELSE 0 END) - SUM(CASE WHEN dim = 'cta_click' THEN sessions ELSE 0 END), 0) AS seen_not_clicked FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim IN ('cta_click', 'cta_displayed') AND key NOT LIKE 'card-%' AND key NOT LIKE 'section-%' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY clicked + seen_not_clicked DESC LIMIT 12"
+    },
+    {
+      "name": "conversion",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(sessions) AS sessions FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'conversion' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY sessions DESC LIMIT 12"
+    },
+    {
+      "name": "crawlers",
+      "dir": "podbay-traffic",
+      "sql": "SELECT days.day AS x, COALESCE(b.googlebot, 0) AS googlebot, COALESCE(b.all_crawlers, 0) AS all_crawlers FROM (SELECT explode(sequence(date_sub(m.d, 29), m.d)) AS day, m.f AS f FROM (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m) days LEFT JOIN (SELECT CAST(day AS DATE) AS day, SUM(CASE WHEN dim = 'bot' AND key = 'Googlebot' THEN events END) AS googlebot, SUM(CASE WHEN dim = 'bot' THEN events END) AS all_crawlers FROM clavesa_podbay_traffic__podbay_traffic.breakdowns GROUP BY CAST(day AS DATE)) b ON b.day = days.day ORDER BY x"
+    },
+    {
+      "name": "bot_names",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(events) AS events FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'bot' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY events DESC LIMIT 10"
+    },
+    {
+      "name": "js_errors",
+      "dir": "podbay-traffic",
+      "sql": "SELECT key, SUM(events) AS events FROM clavesa_podbay_traffic__podbay_traffic.breakdowns, (SELECT CAST(MAX(day) AS DATE) AS d, CAST(MIN(day) AS DATE) AS f FROM clavesa_podbay_traffic__podbay_traffic.daily) m WHERE dim = 'error' AND CAST(day AS DATE) > date_sub(m.d, 30) GROUP BY key ORDER BY events DESC LIMIT 6"
+    }
+  ],
+  "widgets": [
+    {
+      "id": "visits",
+      "type": "sparkline",
+      "title": "Visits, 30 days",
+      "dataset": "days",
+      "x_field": "x",
+      "value_field": "sessions",
+      "compare_field": "prev_sessions",
+      "headline": true,
+      "layout": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "people",
+      "type": "sparkline",
+      "title": "People in the last 30 days (distinct browsers)",
+      "dataset": "visitors",
+      "x_field": "x",
+      "value_field": "visitors_30d",
+      "aggregate": "last",
+      "layout": {
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "converted",
+      "type": "sparkline",
+      "title": "Converted visits, 30 days",
+      "dataset": "days",
+      "x_field": "x",
+      "value_field": "converted",
+      "layout": {
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "mac",
+      "type": "sparkline",
+      "title": "Visits on a Mac, 30 days",
+      "dataset": "days",
+      "x_field": "x",
+      "value_field": "on_a_mac",
+      "layout": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "returning",
+      "type": "sparkline",
+      "title": "Returning visits, 30 days",
+      "dataset": "days",
+      "x_field": "x",
+      "value_field": "returning",
+      "layout": {
+        "x": 0,
+        "y": 2,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "visits-day",
+      "type": "stacked_bar",
+      "title": "Visits per day: people and crawlers that ran the script",
+      "dataset": "days",
+      "x_field": "x",
+      "series_fields": [
+        "sessions",
+        "crawler_sessions"
+      ],
+      "layout": {
+        "x": 0,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "first-return",
+      "type": "stacked_bar",
+      "title": "First visits and returns per day",
+      "dataset": "days",
+      "x_field": "x",
+      "series_fields": [
+        "first_visit",
+        "returning"
+      ],
+      "layout": {
+        "x": 6,
+        "y": 4,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "sources",
+      "type": "stacked_bar",
+      "title": "Where visits come from, per day",
+      "dataset": "sources",
+      "x_field": "x",
+      "series_fields": [
+        "direct",
+        "github",
+        "search",
+        "social",
+        "other_sites"
+      ],
+      "layout": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "id": "referring",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Referring sites and campaign links, visits, 30 days",
+      "dataset": "referring",
+      "x_field": "key",
+      "y_field": "sessions",
+      "layout": {
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "country",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Country, visits, 30 days",
+      "dataset": "country",
+      "x_field": "key",
+      "y_field": "sessions",
+      "layout": {
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "os-outcome",
+      "type": "stacked_bar",
+      "title": "Operating system, and what each visit did, 30 days",
+      "dataset": "os_outcome",
+      "x_field": "os",
+      "series_fields": [
+        "converted",
+        "engaged",
+        "bounced"
+      ],
+      "layout": {
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "clock",
+      "type": "heatmap",
+      "title": "Visits by weekday and hour, 90 days (Helsinki time)",
+      "dataset": "clock",
+      "x_field": "hour",
+      "y_field": "weekday",
+      "value_field": "sessions",
+      "layout": {
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "sections",
+      "type": "funnel",
+      "title": "How far down the page they get, visits, 30 days",
+      "dataset": "sections",
+      "x_field": "step",
+      "value_field": "sessions",
+      "layout": {
+        "x": 0,
+        "y": 20,
+        "w": 6,
+        "h": 9
+      }
+    },
+    {
+      "id": "scroll",
+      "type": "funnel",
+      "title": "Scroll depth, visits, 30 days",
+      "dataset": "scroll",
+      "x_field": "step",
+      "value_field": "sessions",
+      "layout": {
+        "x": 6,
+        "y": 20,
+        "w": 6,
+        "h": 9
+      }
+    },
+    {
+      "id": "cards",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Feature cards held on screen for 3 s, visits, 30 days",
+      "dataset": "cards",
+      "x_field": "key",
+      "y_field": "sessions",
+      "layout": {
+        "x": 0,
+        "y": 29,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "dur-bands",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Time on page, in bands, visits, 30 days",
+      "dataset": "dur_bands",
+      "x_field": "key",
+      "y_field": "sessions",
+      "layout": {
+        "x": 6,
+        "y": 29,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "time-on-page",
+      "type": "bar_line",
+      "title": "Time on page per day: median (bars) and 75th percentile (line), seconds",
+      "dataset": "days",
+      "x_field": "x",
+      "y_field": "median_s",
+      "line_field": "p75_s",
+      "layout": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "id": "outcome",
+      "type": "stacked_bar",
+      "title": "What each visit ended as, per day",
+      "dataset": "days",
+      "x_field": "x",
+      "series_fields": [
+        "converted",
+        "engaged",
+        "bounced"
+      ],
+      "layout": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "id": "conversion",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Which conversion, visits, 30 days",
+      "dataset": "conversion",
+      "x_field": "key",
+      "y_field": "sessions",
+      "layout": {
+        "x": 0,
+        "y": 41,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "links",
+      "type": "stacked_bar",
+      "title": "Links: seen and clicked, visits, 30 days",
+      "dataset": "links",
+      "x_field": "link",
+      "series_fields": [
+        "clicked",
+        "seen_not_clicked"
+      ],
+      "layout": {
+        "x": 6,
+        "y": 41,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "crawlers",
+      "type": "stacked_bar",
+      "title": "Crawler requests per day: Googlebot and all crawlers",
+      "dataset": "crawlers",
+      "x_field": "x",
+      "series_fields": [
+        "googlebot",
+        "all_crawlers"
+      ],
+      "layout": {
+        "x": 0,
+        "y": 45,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "bot-names",
+      "type": "bar",
+      "horizontal": true,
+      "title": "Crawlers, requests, 30 days",
+      "dataset": "bot_names",
+      "x_field": "key",
+      "y_field": "events",
+      "layout": {
+        "x": 6,
+        "y": 45,
+        "w": 6,
+        "h": 4
+      }
+    },
+    {
+      "id": "lcp",
+      "type": "line",
+      "title": "Largest contentful paint, 75th percentile per day, ms (2500 is good)",
+      "dataset": "days",
+      "x_field": "x",
+      "y_field": "lcp_p75_ms",
+      "layout": {
+        "x": 0,
+        "y": 49,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": "inp",
+      "type": "line",
+      "title": "Interaction to next paint, 75th percentile per day, ms (200 is good)",
+      "dataset": "days",
+      "x_field": "x",
+      "y_field": "inp_p75_ms",
+      "layout": {
+        "x": 6,
+        "y": 49,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": "cls",
+      "type": "line",
+      "title": "Layout shift, 75th percentile per day (0.1 is good)",
+      "dataset": "days",
+      "x_field": "x",
+      "y_field": "cls_p75",
+      "layout": {
+        "x": 0,
+        "y": 52,
+        "w": 6,
+        "h": 3
+      }
+    },
+    {
+      "id": "js-errors",
+      "type": "bar",
+      "horizontal": true,
+      "title": "JavaScript errors by message, 30 days",
+      "dataset": "js_errors",
+      "x_field": "key",
+      "y_field": "events",
+      "layout": {
+        "x": 6,
+        "y": 52,
+        "w": 6,
+        "h": 3
+      }
+    }
+  ]
+}
