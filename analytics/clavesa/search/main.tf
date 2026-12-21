@@ -21,7 +21,7 @@ module "search_console" {
 
   system_catalog     = "clavesa_podbay_traffic_system"
   language           = "sql"
-  output_definitions = { default = { mode = "append" } }
+  output_definitions = { default = { mode = "replace" } }
 
 
   sql    = "SELECT * FROM gsc WHERE grain IN ('page', 'query') AND parse_url(page, 'HOST') IN ('podbay.tienoo.com', 'app.podbay.tienoo.com')"

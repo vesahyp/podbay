@@ -13,5 +13,6 @@
     "region": "eu-north-1",
     "snapshot": true
   },
-  "segments": {}
+  "segments": {},
+  "workspaces_root": "../../../jeeves/scripts/sites/root"
 }
