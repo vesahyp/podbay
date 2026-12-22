@@ -80,6 +80,11 @@ never here, and no rule here carries the story of how it was learned.
   output yourself on a timed check (a Monitor or a wakeup); never take
   "still running" as progress.
 
+- Work you find yourself, not asked for, starts only after you weigh its
+  risk in one line: the harm, how long it lasts, who can reach it. A
+  small risk goes to the queue with one line to the user and starts no
+  session; a shared tool release needs a risk that justifies it.
+
 ## Hand steps
 
 - Never call a test a hand step (MFA, sign-in) before a session has looked
