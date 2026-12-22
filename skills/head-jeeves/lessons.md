@@ -92,3 +92,10 @@ never here, and no rule here carries the story of how it was learned.
 - Before you give a URL, open it yourself (`curl` and a headless Playwright
   look) and check it shows the feature. A port another checkout serves
   sends the user to the wrong app: check with `lsof -iTCP -sTCP:LISTEN`.
+
+## A named problem is an order to fix it
+
+When Vesa names a problem ("look at the desktop and tablet layouts" after
+saying they are a problem), the first prompt fixes it and shows the result.
+Never a session that only renders the problem and asks which part first:
+"I told you its a problem and you rendered the problem" (2026-12-22).
