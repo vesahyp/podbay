@@ -73,6 +73,13 @@ never here, and no rule here carries the story of how it was learned.
   that project first (its card or `CLAUDE.md`). If it is still unclear, ask
   one short question. Never act on a guessed reading.
 
+- Every report on a feature or a test first says in plain words what it
+  is for the user and what the result means; the numbers come after, and
+  a summary never says passed for runs that failed.
+- When a session says it waits on a background run, check that run's
+  output yourself on a timed check (a Monitor or a wakeup); never take
+  "still running" as progress.
+
 ## Hand steps
 
 - Never call a test a hand step (MFA, sign-in) before a session has looked
