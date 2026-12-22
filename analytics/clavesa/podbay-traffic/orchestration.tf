@@ -6,13 +6,14 @@
 # replace them, and own the file as standard Terraform.
 
 module "src_logs" {
-  source = "../.clavesa/modules/v2.20.0/source/aws"
+  source = "../.clavesa/modules/v2.35.1/source/aws"
 
   pipeline_name = var.pipeline_name
   name          = "logs"
   bucket        = "podbay-cloudfront-logs"
   prefix        = "cloudfront/"
   format        = "tsv"
+  trigger_visibility_timeout_seconds = var.runner_timeout_seconds
 }
 
 # Shared resource tags — every clavesa-owned AWS resource carries the
@@ -41,12 +42,25 @@ resource "aws_glue_catalog_database" "pipeline" {
 # Lake Formation grants — pipeline runner role on this DB and its tables.
 # Mirrors the IAM grants in aws_iam_role_policy.pipeline_runner so LF
 # doesn't override IAM on LF-gated accounts (GH #1).
+resource "terraform_data" "pipeline_runner_db_permissions" {
+  input = ["DESCRIBE", "CREATE_TABLE", "ALTER", "DROP"]
+}
+
 resource "aws_lakeformation_permissions" "pipeline_runner_db" {
   principal   = aws_iam_role.pipeline_runner.arn
   permissions = ["DESCRIBE", "CREATE_TABLE", "ALTER", "DROP"]
   database {
     name = aws_glue_catalog_database.pipeline.name
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.pipeline_runner_db_permissions]
+  }
+}
+
+resource "terraform_data" "pipeline_runner_tables_permissions" {
+  input = ["SELECT", "INSERT", "DELETE", "ALTER", "DROP", "DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "pipeline_runner_tables" {
@@ -56,6 +70,15 @@ resource "aws_lakeformation_permissions" "pipeline_runner_tables" {
     database_name = aws_glue_catalog_database.pipeline.name
     wildcard      = true
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.pipeline_runner_tables_permissions]
+  }
+}
+
+resource "terraform_data" "owner_db_permissions" {
+  input = ["DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "owner_db" {
@@ -64,6 +87,15 @@ resource "aws_lakeformation_permissions" "owner_db" {
   database {
     name = aws_glue_catalog_database.pipeline.name
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.owner_db_permissions]
+  }
+}
+
+resource "terraform_data" "owner_tables_permissions" {
+  input = ["SELECT", "DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "owner_tables" {
@@ -72,6 +104,11 @@ resource "aws_lakeformation_permissions" "owner_tables" {
   table {
     database_name = aws_glue_catalog_database.pipeline.name
     wildcard      = true
+  }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.owner_tables_permissions]
   }
 }
 
@@ -206,13 +243,57 @@ resource "aws_iam_role_policy" "pipeline_runner" {
   })
 }
 
+# Memory of the runner Lambda outside the Spark heap, in MB: the JVM's
+# metaspace, code cache, GC and thread stacks, and the Python driver and
+# workers (Spark's spark.driver.memoryOverhead). The Spark heap (-Xmx) is
+# the Lambda memory minus this, but at most runner_heap_max_mb and at
+# least 512 MB. A Fargate task heap (75% of its memory) is also capped at
+# its memory minus this. Raise it when a run fails with Runtime.OutOfMemory.
+variable "runner_memory_overhead_mb" {
+  description = "Runner Lambda memory outside the Spark heap in MB; the heap is the Lambda memory minus this, capped at runner_heap_max_mb. A Fargate task heap is also capped at its memory minus this."
+  type        = number
+  default     = 1472
+}
+
+# Largest Spark heap (-Xmx) of the runner, in MB. The JVM grows its heap
+# toward this ceiling whatever the data is, so Lambda's "Max Memory Used"
+# follows it. Compare node_runs.heap_old_after_gc_mb (the heap in use after
+# GC) with it: raise it only when that value comes close.
+variable "runner_heap_max_mb" {
+  description = "Largest Spark heap of the runner Lambda in MB."
+  type        = number
+  default     = 1024
+}
+
+# Longest one run of the runner Lambda may take, in seconds. 900 (15 minutes)
+# is the default and the maximum: Step Functions invokes the runner
+# synchronously (lambda:invoke), and a synchronous invoke keeps the 15-minute
+# limit. The Step Functions task timeout and the S3 trigger queues' visibility
+# timeout follow it. For longer runs, use compute = "fargate".
+variable "runner_timeout_seconds" {
+  description = "Longest one run of the runner Lambda may take, in seconds (1 to 900)."
+  type        = number
+  default     = 900
+
+  validation {
+    condition     = var.runner_timeout_seconds >= 1 && var.runner_timeout_seconds <= 900 && var.runner_timeout_seconds == floor(var.runner_timeout_seconds)
+    error_message = "runner_timeout_seconds must be a whole number from 1 to 900 (the Lambda maximum for a synchronous invoke)."
+  }
+}
+
+locals {
+  # New AWS accounts default to a 3008 MB per-function quota; raise it via Service Quotas, then here. The Spark heap follows.
+  pipeline_runner_memory_mb = 3008
+}
+
 resource "aws_lambda_function" "pipeline_runner" {
   function_name = "clavesa-${var.pipeline_name}-runner"
   role          = aws_iam_role.pipeline_runner.arn
   package_type  = "Image"
+  architectures = [try(data.terraform_remote_state.workspace.outputs.runner_architecture, "x86_64")]
   image_uri     = "${local.pipeline_runner_repo_uri}@${data.aws_ecr_image.pipeline_runner.image_digest}"
-  timeout       = 900   # 15min — the Lambda max; one container handles every transform
-  memory_size   = 3008  # New AWS accounts default to a 3008MB per-function quota; bump via Service Quotas + raise this if you need more headroom for Spark broadcast tables
+  timeout       = var.runner_timeout_seconds   # default 15 min; one container handles every transform
+  memory_size   = local.pipeline_runner_memory_mb
 
   ephemeral_storage {
     size = 10240  # 10 GB — Spark shuffle/spill space; marginal cost ~$0.00026/run vs 512 MB default (GH #43)
@@ -232,7 +313,8 @@ resource "aws_lambda_function" "pipeline_runner" {
       CLAVESA_SYSTEM_WAREHOUSE    = "s3://${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/_system/pipelines/"
       CLAVESA_WATERMARKS          = "s3://${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/${var.pipeline_name}/_watermarks/"
       CLAVESA_RUNNER_IMAGE_DIGEST = data.aws_ecr_image.pipeline_runner.image_digest
-      CLAVESA_MODULE_VERSION      = "v2.20.0"
+      CLAVESA_MODULE_VERSION      = "v2.35.1"
+      CLAVESA_JVM_HEAP_MB         = tostring(max(512, min(var.runner_heap_max_mb, local.pipeline_runner_memory_mb - var.runner_memory_overhead_mb)))
     }
   }
 
@@ -255,7 +337,7 @@ resource "aws_sfn_state_machine" "pipeline" {
       RunPipeline = {
         Type           = "Task"
         Resource       = "arn:aws:states:::lambda:invoke"
-        TimeoutSeconds = 900
+        TimeoutSeconds = var.runner_timeout_seconds
         Parameters = {
           FunctionName = aws_lambda_function.pipeline_runner.arn
           Payload = {
@@ -287,6 +369,14 @@ resource "aws_sfn_state_machine" "pipeline" {
                 parents    = ["events"]
               },
               {
+                node       = "funnel"
+                language   = "sql"
+                logic_path = "s3://${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/${var.pipeline_name}/funnel/_runtime/logic.sql"
+                inputs     = { ev = "${module.events.outputs["default"].catalog_db}.${module.events.outputs["default"].catalog_table}" }
+                outputs    = { default = "" }
+                parents    = ["events"]
+              },
+              {
                 node       = "rollup"
                 language   = "sql"
                 logic_path = "s3://${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/${var.pipeline_name}/rollup/_runtime/logic.sql"
@@ -299,7 +389,7 @@ resource "aws_sfn_state_machine" "pipeline" {
                 language   = "sql"
                 logic_path = "s3://${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/${var.pipeline_name}/stats_json/_runtime/logic.sql"
                 inputs     = { bd = "${module.breakdowns.outputs["default"].catalog_db}.${module.breakdowns.outputs["default"].catalog_table}", d = "${module.daily.outputs["default"].catalog_db}.${module.daily.outputs["default"].catalog_table}", r = "${module.rollup.outputs["default"].catalog_db}.${module.rollup.outputs["default"].catalog_table}" }
-                outputs    = { default = "" }
+                outputs    = { default = { kind = "json_object", path = "s3://podbay-site-content/data/analytics.json", content_type = "application/json", cache_control = "public, max-age=300" } }
                 parents    = ["breakdowns", "daily", "rollup"]
               },
             ]
@@ -523,6 +613,7 @@ resource "aws_iam_role_policy" "runs_writer" {
           "arn:aws:s3:::${data.terraform_remote_state.workspace.outputs.pipeline_bucket}",
           "arn:aws:s3:::${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/*",
       ]},
+      { Sid = "NoHostedTreeCopy", Effect = "Deny", Action = ["s3:PutObject", "s3:DeleteObject"], Resource = ["arn:aws:s3:::${data.terraform_remote_state.workspace.outputs.pipeline_bucket}/_clavesa/*"] },
       { Sid = "Logs", Effect = "Allow", Action = ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"], Resource = ["arn:aws:logs:*:*:*"] },
     ]
   })
@@ -531,12 +622,25 @@ resource "aws_iam_role_policy" "runs_writer" {
 # Lake Formation grants on the workspace system catalog (GH #1).
 # References the system DB by name string since it's created in the
 # workspace module's state, not this pipeline's.
+resource "terraform_data" "runs_writer_system_db_permissions" {
+  input = ["DESCRIBE", "CREATE_TABLE", "ALTER"]
+}
+
 resource "aws_lakeformation_permissions" "runs_writer_system_db" {
   principal   = aws_iam_role.runs_writer.arn
   permissions = ["DESCRIBE", "CREATE_TABLE", "ALTER"]
   database {
     name = "clavesa_podbay_traffic_system__pipelines"
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.runs_writer_system_db_permissions]
+  }
+}
+
+resource "terraform_data" "runs_writer_system_tables_permissions" {
+  input = ["SELECT", "INSERT", "ALTER", "DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "runs_writer_system_tables" {
@@ -546,6 +650,15 @@ resource "aws_lakeformation_permissions" "runs_writer_system_tables" {
     database_name = "clavesa_podbay_traffic_system__pipelines"
     wildcard      = true
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.runs_writer_system_tables_permissions]
+  }
+}
+
+resource "terraform_data" "pipeline_runner_system_db_permissions" {
+  input = ["DESCRIBE", "CREATE_TABLE", "ALTER"]
 }
 
 resource "aws_lakeformation_permissions" "pipeline_runner_system_db" {
@@ -554,6 +667,15 @@ resource "aws_lakeformation_permissions" "pipeline_runner_system_db" {
   database {
     name = "clavesa_podbay_traffic_system__pipelines"
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.pipeline_runner_system_db_permissions]
+  }
+}
+
+resource "terraform_data" "pipeline_runner_system_tables_permissions" {
+  input = ["SELECT", "INSERT", "ALTER", "DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "pipeline_runner_system_tables" {
@@ -563,6 +685,15 @@ resource "aws_lakeformation_permissions" "pipeline_runner_system_tables" {
     database_name = "clavesa_podbay_traffic_system__pipelines"
     wildcard      = true
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.pipeline_runner_system_tables_permissions]
+  }
+}
+
+resource "terraform_data" "owner_system_db_permissions" {
+  input = ["DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "owner_system_db" {
@@ -571,6 +702,15 @@ resource "aws_lakeformation_permissions" "owner_system_db" {
   database {
     name = "clavesa_podbay_traffic_system__pipelines"
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.owner_system_db_permissions]
+  }
+}
+
+resource "terraform_data" "owner_system_tables_permissions" {
+  input = ["SELECT", "DESCRIBE"]
 }
 
 resource "aws_lakeformation_permissions" "owner_system_tables" {
@@ -580,12 +720,18 @@ resource "aws_lakeformation_permissions" "owner_system_tables" {
     database_name = "clavesa_podbay_traffic_system__pipelines"
     wildcard      = true
   }
+
+  lifecycle {
+    ignore_changes       = [permissions, permissions_with_grant_option]
+    replace_triggered_by = [terraform_data.owner_system_tables_permissions]
+  }
 }
 
 resource "aws_lambda_function" "runs_writer" {
   function_name = "clavesa-${var.pipeline_name}-runs-writer"
   role          = aws_iam_role.runs_writer.arn
   package_type  = "Image"
+  architectures = [try(data.terraform_remote_state.workspace.outputs.runner_architecture, "x86_64")]
   image_uri     = "${local.runs_writer_repo_uri}@${data.aws_ecr_image.runs_writer.image_digest}"
   timeout       = 120  # cold start ~5s + first Delta write ~30s on a fresh DB
   memory_size   = 1536 # PySpark needs the headroom even for one-row writes

@@ -116,3 +116,23 @@ module "stats_json" {
 
 }
 
+module "funnel" {
+  source        = "../.clavesa/modules/v2.35.1/transform/aws"
+  name          = "funnel"
+  pipeline_name = var.pipeline_name
+
+  bucket = data.terraform_remote_state.workspace.outputs.pipeline_bucket
+
+  catalog = "clavesa_podbay_traffic"
+  schema  = var.schema
+
+  system_catalog     = "clavesa_podbay_traffic_system"
+  language           = "sql"
+  output_definitions = { default = {} }
+
+  sql = file("sql/funnel.sql")
+
+  inputs = { ev = module.events.outputs["default"] }
+
+}
+
