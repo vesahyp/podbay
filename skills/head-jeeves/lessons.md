@@ -99,3 +99,11 @@ When Vesa names a problem ("look at the desktop and tablet layouts" after
 saying they are a problem), the first prompt fixes it and shows the result.
 Never a session that only renders the problem and asks which part first:
 "I told you its a problem and you rendered the problem" (2026-12-22).
+
+## Progress lines name the item now and the next one
+
+A progress line for a run over several items says which item is being
+done now, how many are done, and which come next ("3 of 7 live: X done,
+Y rendering now; next Z"). Update it at each item. A generic "working on
+it" line is useless: Vesa asked for "what book now and what next"
+(2026-12-22).
