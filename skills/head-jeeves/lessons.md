@@ -107,3 +107,10 @@ done now, how many are done, and which come next ("3 of 7 live: X done,
 Y rendering now; next Z"). Update it at each item. A generic "working on
 it" line is useless: Vesa asked for "what book now and what next"
 (2026-12-22).
+
+## Check a hand step before it goes on the board
+
+Before an "At the Mac:" or "On the phone:" line goes up, try the step with
+the access already here. On 2026-12-22 a line asked Vesa to add three
+Search Console properties; the import's own Google login already owned all
+three (sites.list, 2026-12-23). "Did you actually check search console?"
