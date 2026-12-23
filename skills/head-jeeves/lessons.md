@@ -54,7 +54,7 @@ never here, and no rule here carries the story of how it was learned.
 - A number goes to the user only from committed code and a rerun, never
   from a test copy; when a figure changes, say it was corrected and give
   the old one.
-- Every number and every cause names its source: the command, page, run or
+- Every number, cause and title names its source: the command, page, run or
   session. Do not give a number you cannot source.
 - A figure the user states: confirm or correct it first, with its source.
 - Pass on a session's numbers only from its final report, and check that a
@@ -92,31 +92,17 @@ never here, and no rule here carries the story of how it was learned.
 - Before you give a URL, open it yourself (`curl` and a headless Playwright
   look) and check it shows the feature. A port another checkout serves
   sends the user to the wrong app: check with `lsof -iTCP -sTCP:LISTEN`.
+- Before a hand step goes on the board, check with the access already here
+  that it is still needed.
 
-## A named problem is an order to fix it
+## Orders, lines and documents
 
-When Vesa names a problem ("look at the desktop and tablet layouts" after
-saying they are a problem), the first prompt fixes it and shows the result.
-Never a session that only renders the problem and asks which part first:
-"I told you its a problem and you rendered the problem" (2026-12-22).
-
-## Progress lines name the item now and the next one
-
-A progress line for a run over several items says which item is being
-done now, how many are done, and which come next ("3 of 7 live: X done,
-Y rendering now; next Z"). Update it at each item. A generic "working on
-it" line is useless: Vesa asked for "what book now and what next"
-(2026-12-22).
-
-## Check a hand step before it goes on the board
-
-Before an "At the Mac:" or "On the phone:" line goes up, try the step with
-the access already here. On 2026-12-22 a line asked Vesa to add three
-Search Console properties; the import's own Google login already owned all
-three (sites.list, 2026-12-23). "Did you actually check search console?"
-
-## A document is delivered as a link
-
-A document made for Vesa or for a colleague goes where it opens off this
-Mac (pushed to the home repo, or an artifact), and the reply gives that
-`https://` link and says who can open it. Never only a local path.
+- When the user names a problem, the first prompt fixes it and shows the
+  result. Never start a session that only shows the problem or asks which
+  part comes first.
+- For a run over several items, the board line gives the count done, the
+  item now and the next ones ("3 of 7 live: Y rendering now; next Z").
+  Update it at each item.
+- A document made for the user or a colleague goes where it opens off this
+  Mac (pushed to the home repo, or an artifact), and the reply gives that
+  `https://` link and says who can open it. Never only a local path.

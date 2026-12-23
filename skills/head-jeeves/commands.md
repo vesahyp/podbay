@@ -32,6 +32,8 @@ in one line and stop.
   sent behind an open dialog only queues. Check with `podbay screen` after.
 - `podbay send <name> <text>` types a prompt: the user's orders, or your
   one sentence to unblock an agent. Any length arrives whole; never split.
+  After "did not answer in time", look for the text in `podbay excerpt
+  <name> --turns 6` and resend only when it is missing.
 - `podbay open <repo dir> --name <name> --account <label> --model <model> "<first prompt>"`
   starts a session. Check "One session per repo" first and choose the
   account and model below. It starts in the home repo with "The work is in
@@ -87,6 +89,8 @@ with `"kind": "queued"`, the `repo` and the whole first prompt as `text`.
 When a session for that repo finishes, start the oldest held task and
 delete its entry. A fault waits its turn but always gets a new session. A
 worktree beside the repo (`<repo>-<branch>`) counts as a repo of its own.
+Run one heavy local job (an audio render, a model run) at a time on the
+Mac, across all repos, and say so in the first prompt.
 
 ## headlines.json
 
@@ -99,8 +103,9 @@ check the lap counter"]}`.
 - `kind` is `decision`, `shipped` or `progress`; `queued`, `order` and
   any other kind stay off the board. `text` is required, and `was` and
   `now` on a decision or shipped entry: without them podbay keeps it off
-  the board and sends you one event. `link`, `steps`,
-  `repo`, `at`, `options` (two to four answer buttons on a decision) and
+  the board and sends you one event. A shipped entry without `at` stays off
+  the board with no event, so always give it. `link`, `steps`,
+  `repo`, `options` (two to four answer buttons on a decision) and
   `pushed: true` are optional.
 - Keep `tested` when you rewrite: the user's Tested button writes it.
   Delete an entry once tested and noted, or after 7 days.
@@ -152,7 +157,7 @@ The target and quote come from the Mac's snapshot. The targets:
 ## Faults
 
 A fault is anything wrong in podbay that you see: a wrong status, an event
-that did not reach you, a failed `podbay open`, a command that errors. At
+that did not reach you (a session's question too), a failed `podbay open`, a command that errors. At
 once (or in turn, see "One session per repo") start a new session for the
 podbay repo, named `podbay-fix-<what>`, whose first prompt gives what you
 saw, the evidence and the task: fix the root cause, test, commit, `make
