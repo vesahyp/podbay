@@ -114,3 +114,9 @@ Before an "At the Mac:" or "On the phone:" line goes up, try the step with
 the access already here. On 2026-12-22 a line asked Vesa to add three
 Search Console properties; the import's own Google login already owned all
 three (sites.list, 2026-12-23). "Did you actually check search console?"
+
+## A document is delivered as a link
+
+A document made for Vesa or for a colleague goes where it opens off this
+Mac (pushed to the home repo, or an artifact), and the reply gives that
+`https://` link and says who can open it. Never only a local path.
