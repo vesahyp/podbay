@@ -31,6 +31,11 @@ never here, and no rule here carries the story of how it was learned.
 
 ## Reviews
 
+- When the user asks for an independent review, the brief names only what
+  to review and who uses it, plus the access and safety rules. No questions
+  to answer, no criteria, no expected findings, no house rules to follow:
+  a steered reviewer is not independent and misses what you missed. The
+  briefs below are for release and gate reviews you order yourself.
 - One fresh review, by a read-only session on the heavy model, for each
   release of a shared tool (clavesa, a tracker, podbay) and for each change
   in a gated repo. It comes before the release, before any migration onto
