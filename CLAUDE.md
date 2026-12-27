@@ -44,7 +44,9 @@ make mobile-test   the live app on an emulated iPhone 16 as the test user,
                   test message through to the Mac. Shots into .shots/
 make mobile-fixture the app on an iPhone 16 over tests/fixtures/mobile, no
                   AWS: shots into .shots/ and the chat order checks;
-                  BEFORE=<commit> also shoots that commit's app
+                  BEFORE=<commit> also shoots that commit's app. The
+                  tab bar with short pages is checked in WebKit; the
+                  script's --part runs one part alone
 make mobile-errors the app's errors of the last 7 days, from the rollup
 make live-build zip the today-so-far Lambda for Terraform (make plan runs it)
 make live-check one visit, then the minutes until the board's today chart counts it

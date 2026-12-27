@@ -267,7 +267,7 @@ human-sessions:
 # time order, line replies in their sheet). BEFORE=<commit> also shoots
 # that commit's app as mobile-fixture-before-*.
 mobile-fixture:
-	@$(PODBAY) --with playwright python -m playwright install chromium >/dev/null
+	@$(PODBAY) --with playwright python -m playwright install chromium webkit >/dev/null
 	@$(if $(BEFORE),rm -rf .shots/app-before && mkdir -p .shots/app-before && git archive $(BEFORE) mobile/app | tar -x -C .shots/app-before && \
 	  $(PODBAY) --with playwright python scripts/mobile_fixture.py --app .shots/app-before/mobile/app --prefix before --no-check &&) \
 	  $(PODBAY) --with playwright python scripts/mobile_fixture.py

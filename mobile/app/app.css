@@ -17,6 +17,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); }
 body { font: 15px/1.45 var(--sans); -webkit-text-size-adjust: 100%; padding-bottom: calc(84px + var(--safe-bottom)); overflow-x: hidden; }
+/* The home-screen app: iOS gives a page that fits in the screen a viewport
+   one status bar short and draws nothing below it, which cut the tab bar.
+   A page as tall as the whole screen (lvh) gets the whole screen. */
+@media (display-mode: standalone) { html { min-height: 100lvh; } }
 button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 a { color: var(--amber); text-underline-offset: 3px; }

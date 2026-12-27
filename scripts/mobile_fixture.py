@@ -5,6 +5,10 @@ chat messages, Head Jeeves' own lines and replies to board lines.
 
     make mobile-fixture                       shots + checks, into .shots/
     ... python scripts/mobile_fixture.py --app DIR --prefix before --no-check
+    ... python scripts/mobile_fixture.py --part installed     one part alone
+
+The parts (screens, stuck, installed, blur) are independent, each with its
+own browser, so they can run at the same time.
 
 --app points at another copy of the app (an old commit, for a before
 shot). Checks: the chat is in time order, each line reply shows in the
@@ -12,7 +16,8 @@ chat once and its answer only in the line's sheet, the sheet is in time
 order, and the session that waits on a question is orange on the board
 and the Machine tab, and the tab bar stays at the screen's bottom edge
 when scrolled and after a reply sheet with the keyboard up closes (see
-stuck_viewport).
+stuck_viewport), and whole on every tab when the page is shorter than the
+screen (see short_pages, in WebKit).
 """
 
 from __future__ import annotations
@@ -129,9 +134,11 @@ def fixture_me() -> dict:
     return {"email": "owner@example.com", "test": False, "can_send_until": int(time.time()) + 86400, "passkeys": 1, "enrol_open": False}
 
 
-async def fixture_context(p, app_dir: Path, state: dict, msgs: dict, me: dict):
+async def fixture_context(p, app_dir: Path, state: dict, msgs: dict, me: dict, engine: str = "chromium", css: dict | None = None):
     """A signed-in iPhone 16 browser context that serves the app from
-    `app_dir` and answers /api/ from the given fixture objects."""
+    `app_dir` and answers /api/ from the given fixture objects. `css` maps
+    text in app.css to what the installed app makes of it, for values the
+    engine cannot emulate."""
     async def serve(route):
         url = route.request.url[len(ORIGIN):].split("?")[0].split("#")[0]
         if url.startswith("/api/"):
@@ -144,9 +151,13 @@ async def fixture_context(p, app_dir: Path, state: dict, msgs: dict, me: dict):
         path = app_dir / (url.lstrip("/") or "index.html")
         if not path.is_file():
             return await route.fulfill(status=404, body="")
-        return await route.fulfill(body=path.read_bytes(), content_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+        body = path.read_bytes()
+        if url == "/app.css":
+            for was, now in (css or {}).items():
+                body = body.replace(was.encode(), now.encode())
+        return await route.fulfill(body=body, content_type=mimetypes.guess_type(path.name)[0] or "application/octet-stream")
 
-    browser = await p.chromium.launch()
+    browser = await getattr(p, engine).launch()
     device = dict(p.devices["iPhone 16"])
     ctx = await browser.new_context(**device, service_workers="block")
     await ctx.add_init_script("window.__PRERENDER__ = true")  # tracker off
@@ -306,6 +317,116 @@ async def stuck_viewport(p, app_dir: Path, state: dict, msgs: dict, prefix: str,
     await browser.close()
 
 
+# The status bar and the home indicator of the iPhone 16, in pt.
+SAFE_TOP, SAFE_BOTTOM = 59, 34
+# What the installed app makes of these; Playwright emulates none of them.
+INSTALLED_CSS = {
+    "env(safe-area-inset-top, 0px)": f"{SAFE_TOP}px",
+    "env(safe-area-inset-bottom, 0px)": f"{SAFE_BOTTOM}px",
+    "@media (display-mode: standalone)": "@media all",
+    "100lvh": f"{SCREEN_H}px",
+}
+
+
+async def short_pages(p, app_dir: Path, state: dict, msgs: dict, prefix: str, check) -> None:
+    """The tab bar on every tab of the installed app, in WebKit, with pages
+    shorter and longer than the screen.
+
+    With a black-translucent status bar iOS gives the app a viewport one
+    status bar short (793 of 852 pt) while the page fits in it, and the
+    whole screen when the page is longer. Nothing is drawn below a short
+    viewport. Playwright's WebKit does not do this, so fit() applies that
+    rule after each step; the short viewport was measured on a phone
+    through the app's viewport-stuck events. The shots put the undrawn band
+    back under the viewport, as the phone shows it."""
+    empty = json.loads(json.dumps(state))
+    empty["board"]["sections"] = {}
+    empty["board"]["summary"] = "Nothing waits on you."
+    empty.update(sessions=[], accounts=[], nightly={"days": [], "jobs": []}, runs={}, releases=None, spend=None, pushes={"days": 30, "items": []})
+    one = json.loads(json.dumps(empty))
+    one["board"]["sections"] = {"progress": state["board"]["sections"]["progress"][:1]}
+    served = dict(empty)
+    talk = {**msgs, "messages": []}
+    browser, ctx = await fixture_context(p, app_dir, served, talk, fixture_me(), engine="webkit", css=INSTALLED_CSS)
+    await ctx.add_init_script("Object.defineProperty(navigator, 'standalone', {get: () => true});")
+    page = await ctx.new_page()
+    frame = await ctx.new_page()
+    await frame.set_viewport_size({"width": 393, "height": SCREEN_H})
+
+    async def fit() -> None:
+        content = await page.evaluate("document.documentElement.getBoundingClientRect().height")
+        height = SCREEN_H if content > SCREEN_H - SAFE_TOP else SCREEN_H - SAFE_TOP
+        if page.viewport_size["height"] != height:
+            await page.set_viewport_size({"width": 393, "height": height})
+        await page.wait_for_timeout(200)
+
+    async def bar(what: str, name: str, stays_short: bool = False) -> None:
+        if not stays_short:
+            await fit()
+        m = await page.evaluate("""() => ({
+            drawn: innerHeight, bar: document.querySelector('#tabs').getBoundingClientRect().bottom,
+            tabs: [...document.querySelectorAll('#tabs .tab')].map(t => { const r = document.createRange(); r.selectNodeContents(t); return [t.innerText.trim(), r.getBoundingClientRect().bottom]; })})""")
+        shot = base64.b64encode(await page.screenshot()).decode()
+        await frame.set_content(f'<meta name="viewport" content="width=device-width"><body style="margin:0;background:#050505"><img width="393" src="data:image/png;base64,{shot}">')
+        await frame.screenshot(path=str(OUT / f"mobile-fixture-{prefix}-installed-{name}.png"))
+        whole = len(m["tabs"]) == 5 and all(t and bottom <= m["drawn"] for t, bottom in m["tabs"])
+        check(f"installed, {what}: the bar shows all five names", whole, m)
+        if not stays_short:
+            check(f"installed, {what}: the bar ends at the screen's edge", abs(m["bar"] - SCREEN_H) <= 1 and m["drawn"] == SCREEN_H, m)
+
+    async def open_tab(tab: str) -> None:
+        await page.click(f"#tabs [data-tab={tab}]")
+        await page.wait_for_timeout(150)
+
+    await page.set_viewport_size({"width": 393, "height": SCREEN_H - SAFE_TOP})
+    await page.goto(f"{ORIGIN}/#board", wait_until="networkidle")
+    await bar("empty Board after launch", "launch")
+    await open_tab("machine")
+    await fit()
+    for tab in ("board", "machine", "nightly", "thread", "pushes"):
+        await open_tab(tab)
+        await bar(f"short {tab}", f"short-{tab}")
+        if tab in ("board", "nightly"):
+            over = await page.evaluate("document.documentElement.scrollHeight - innerHeight")
+            check(f"installed, short {tab}: nothing to scroll", over == 0, over)
+    served.update(one)
+    await page.goto("about:blank")
+    await page.goto(f"{ORIGIN}/#machine", wait_until="networkidle")
+    await fit()
+    await open_tab("board")
+    await bar("Board with one line", "one-line")
+    await page.evaluate("""() => { for (const h of [true, false]) {
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => h});
+        document.dispatchEvent(new Event('visibilitychange')); } }""")
+    await page.wait_for_timeout(700)
+    await bar("back from the background", "background")
+    await page.locator("main button[data-reply]").first.click()
+    await page.locator(".sheet textarea").focus()
+    await page.set_viewport_size({"width": 393, "height": SCREEN_H - KEYBOARD_H})
+    await page.locator(".scrim").click(position={"x": 200, "y": 40})
+    await page.wait_for_timeout(700)
+    await bar("keyboard opened and closed", "keyboard")
+    # Whatever the reason for a short viewport, the names stay inside it.
+    await page.set_viewport_size({"width": 393, "height": SCREEN_H - SAFE_TOP})
+    await page.wait_for_timeout(300)
+    await bar("viewport one status bar short all the same", "stays-short", stays_short=True)
+
+    served.update(state)
+    talk.update(msgs)
+    await page.goto("about:blank")
+    await page.goto(f"{ORIGIN}/#board", wait_until="networkidle")
+    for tab in ("board", "machine", "nightly", "thread", "pushes"):
+        await open_tab(tab)
+        await fit()
+        await page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        await bar(f"full {tab}, at its end", f"full-{tab}")
+        gap = await page.evaluate("""() => { const last = [...document.querySelectorAll('main *')].filter(e => !e.closest('.composer') && e.getClientRects().length)
+            .reduce((y, e) => Math.max(y, e.getBoundingClientRect().bottom), 0);
+            return (document.querySelector('.composer') || document.querySelector('#tabs')).getBoundingClientRect().top - last; }""")
+        check(f"installed, full {tab}: the last item is clear of the bar", gap >= 0, gap)
+    await browser.close()
+
+
 async def blur_checks(p, app_dir: Path, state: dict, msgs: dict, check) -> None:
     """A redraw that removes the focused chat box blurs it first (a removed
     box never blurs, and iOS then keeps the keyboard's short viewport):
@@ -353,6 +474,7 @@ async def main() -> int:
     ap.add_argument("--app", default=str(REPO / "mobile" / "app"))
     ap.add_argument("--prefix", default="after")
     ap.add_argument("--no-check", action="store_true")
+    ap.add_argument("--part", choices=("screens", "stuck", "installed", "blur"), help="run one part; all by default")
     args = ap.parse_args()
     app_dir = Path(args.app)
     OUT.mkdir(exist_ok=True)
@@ -366,7 +488,7 @@ async def main() -> int:
         if not ok:
             failures.append(name)
 
-    async with async_playwright() as p:
+    async def screens(p) -> None:
         browser, ctx = await fixture_context(p, app_dir, state, msgs, me)
         page = await ctx.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -475,8 +597,17 @@ async def main() -> int:
             await full("pushes")
         check("no page errors", not errors, errors) if not args.no_check else None
         await browser.close()
-        await stuck_viewport(p, app_dir, state, msgs, args.prefix, check)
-        await blur_checks(p, app_dir, state, msgs, check)
+
+    async with async_playwright() as p:
+        if args.part in (None, "screens"):
+            await screens(p)
+            state, msgs = shifted()  # push_taps renames a line in it
+        if args.part in (None, "stuck"):
+            await stuck_viewport(p, app_dir, state, msgs, args.prefix, check)
+        if args.part in (None, "installed"):
+            await short_pages(p, app_dir, state, msgs, args.prefix, check)
+        if args.part in (None, "blur"):
+            await blur_checks(p, app_dir, state, msgs, check)
 
     print(f"→ {OUT}/mobile-fixture-{args.prefix}-*.png")
     if failures:

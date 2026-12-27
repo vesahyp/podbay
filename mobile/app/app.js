@@ -1359,6 +1359,12 @@
   // navigator.standalone is true only for the iOS home-screen app: an
   // installed desktop or Android window also matches display-mode, and a
   // window made shorter there is not this bug.
+  // A gap smaller than any keyboard is something else: iOS makes the
+  // viewport one status bar (59 px) short while the page fits in it, and
+  // moves it in small steps in a pull-down. Nothing is drawn below that
+  // viewport, so a bar moved down there loses its names (app.css keeps the
+  // page as tall as the screen, so that iOS gives it the whole screen).
+  var KEYBOARD_MIN = 150;
   var standalone = navigator.standalone === true;
   var fullH = {}, guardQueued = false;  // the tallest height seen, per width
   function typing() {
@@ -1371,7 +1377,7 @@
     var w = window.innerWidth;
     if (!(window.innerHeight <= fullH[w])) fullH[w] = window.innerHeight;
     var gap = typing() ? 0 : fullH[w] - window.innerHeight;
-    if (gap > 4 && heal) {
+    if (gap >= KEYBOARD_MIN && heal) {
       var body = document.body, y = window.scrollY;
       body.style.display = "none";
       void body.offsetHeight;
@@ -1379,10 +1385,10 @@
       window.scrollTo(0, y);
       gap = fullH[w] - window.innerHeight;
     }
-    var want = gap > 4 ? gap + "px" : "0px";
+    var want = gap >= KEYBOARD_MIN ? gap + "px" : "0px";
     if (document.documentElement.style.getPropertyValue("--stuck") !== want) {
       document.documentElement.style.setProperty("--stuck", want);
-      if (gap > 4) track("viewport-stuck", { gap: gap });
+      if (want !== "0px") track("viewport-stuck", { gap: gap });
     }
   }
   function queueGuard() {
