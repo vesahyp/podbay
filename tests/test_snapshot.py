@@ -291,3 +291,15 @@ def test_build_marks_a_stale_line_and_lists_it():
     assert voice.hal_stale_line(state["board"]["stale"][0]) == (
         "The board's progress line for Access control is stale: the session has been idle for 3h. "
         "It says: \"Column hiding, done today\" Rewrite or delete the entry s1 in headlines.json.")
+
+
+def test_sites_stamp_is_a_stat_and_none_without_a_file(tmp_path: Path):
+    f = tmp_path / "sites.json"
+    assert snapshot.read_sites_stamp(str(f)) is None
+    assert snapshot.read_sites_stamp("") is None
+    f.write_text('{"s": []}')
+    stamp = snapshot.read_sites_stamp(str(f))
+    assert stamp == {"updated_at": int(f.stat().st_mtime), "bytes": f.stat().st_size}
+    state = snapshot.build(payload={"sessions": []}, headlines={}, quota_payload=None, health=None, power=None,
+                           docker_up=None, agents=[], crontab_text="", cron_dir=None, runs_json=None, sites=stamp)
+    assert state["sites"] == stamp

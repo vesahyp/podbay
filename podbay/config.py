@@ -59,6 +59,11 @@ Keys:
   mobile_releases_file  the release-watch.json the home repo's daily
               release-watch run writes, for the Release watch screen
               (Nightly tab). Empty leaves it out.
+  mobile_sites_file  the sites.json the home repo's nightly sites run
+              writes (every site's visits, errors and Search Console rows),
+              for the Sites tab. The screen uploads it on its own when it
+              changes, and the app fetches it only when the tab opens.
+              Empty hides the tab.
   mobile_pushes_file  the push history the Mac's push sender writes, one
               JSON line per push, for the Pushes tab. Empty leaves it out.
   mobile_pushes_table  the DynamoDB table where the AWS alarm sender
@@ -107,6 +112,7 @@ KEYS = {
     "mobile-runs-file": "mobile_runs_file",
     "mobile-spend-file": "mobile_spend_file",
     "mobile-releases-file": "mobile_releases_file",
+    "mobile-sites-file": "mobile_sites_file",
     "mobile-pushes-file": "mobile_pushes_file",
     "mobile-pushes-table": "mobile_pushes_table",
     "mobile-url": "mobile_url",

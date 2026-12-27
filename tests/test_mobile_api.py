@@ -64,3 +64,35 @@ def test_the_chat_line_resolves_and_head_jeeves_lines_show_to_the_owner_only():
     assert [api.visible(i, owner) for i in (said, mine, other)] == [True, True, False]
     assert [api.visible(i, tester) for i in (said, mine, other)] == [False, False, False]
     assert api._message_view(said)["from"] == "head-jeeves"
+
+
+def test_sites_hands_over_the_gzip_as_the_mac_put_it(monkeypatch):
+    import base64
+    import gzip
+    import json
+
+    body = gzip.compress(b'{"s": []}', mtime=0)
+
+    class Missing(Exception):
+        pass
+
+    class S3:
+        exceptions = type("E", (), {"NoSuchKey": Missing})
+        key = None
+
+        def get_object(self, Bucket, Key):
+            S3.key = Key
+            if self.gone:
+                raise Missing()
+            return {"Body": type("B", (), {"read": lambda _self: body})()}
+
+    fake = S3()
+    fake.gone = True
+    monkeypatch.setattr(api, "s3", lambda: fake)
+    monkeypatch.setattr(api, "_sites_cache", {"at": 0.0, "raw": None})
+    claims = {"requestContext": {"authorizer": {"jwt": {"claims": {"sub": "x", "token_use": "access"}}}}}
+    assert api.handler({"routeKey": "GET /api/sites", **claims})["statusCode"] == 404
+    fake.gone = False
+    res = api.handler({"routeKey": "GET /api/sites", **claims})
+    assert res["statusCode"] == 200 and res["headers"]["content-encoding"] == "gzip" and S3.key == api.SITES_KEY
+    assert json.loads(gzip.decompress(base64.b64decode(res["body"]))) == {"s": []}

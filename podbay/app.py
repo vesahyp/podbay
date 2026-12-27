@@ -1099,6 +1099,7 @@ class PodbayApp(App):
         self._board_state: dict | None = None
         self._phone_messages: list[dict] | None = None
         self._mobile_uploader: mobile_mod.Uploader | None = None
+        self._mobile_sites: mobile_mod.SitesUploader | None = None
         self.state_store = state_store or StateStore()
         self.iterm_lister = iterm_lister or iterm_mod.ItermLister()
         # Every Claude Code config dir on the machine (see accounts.py); the
@@ -1186,6 +1187,7 @@ class PodbayApp(App):
         self.call_later(self._mobile_snapshot)
         if config.mobile_on():
             self._mobile_uploader = mobile_mod.Uploader()
+            self._mobile_sites = mobile_mod.SitesUploader()
             self._mobile_store = mobile_mod.Store()
             self.set_interval(mobile_mod.POLL_EVERY, self._mobile_poll)
         if self._ask_name:
@@ -1384,6 +1386,10 @@ class PodbayApp(App):
             self._tell_overdue_orders()
             self._show_mac_steps()
             self._tell_incomplete_lines(state)
+            # The sites file first: the snapshot's `sites` stamp shows the
+            # tab, so the file must be there when the app sees it.
+            if self._mobile_sites is not None and self._mobile_sites.tick(config.mobile_setting("mobile_sites_file")):
+                log.debug("mobile sites file uploaded")
             if self._mobile_uploader is not None and self._mobile_uploader.tick(state):
                 log.debug("mobile snapshot uploaded")
         except Exception:  # noqa: BLE001 -- the phone's view must never take the TUI down
@@ -2610,6 +2616,7 @@ def gather_snapshot(now: datetime | None = None) -> dict:
         push_entries=push_entries,
         alarm_states=snapshot_mod.read_alarm_states(remote_pushes),
         repos=snapshot_mod.read_repos(sources.REPOS_DIR),
+        sites=snapshot_mod.read_sites_stamp(config.mobile_setting("mobile_sites_file")),
         now=now,
     )
 

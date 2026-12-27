@@ -25,6 +25,11 @@ and uploads it when it changed (mobile.py); the API hands it to the app.
               writes (`podbay config mobile-releases-file`): the kept items
               with how each could help and when it was pushed, the last
               run, and the kept and dropped counts per source
+    sites     whether the Sites tab has data: when the sites.json in
+              `podbay config mobile-sites-file` last changed and its size.
+              The file itself goes up on its own (mobile.SitesUploader)
+              and the app fetches it only when the tab opens, so this
+              snapshot stays small
     pushes    every push of the last 30 days, newest first: the Mac's
               history file (`podbay config mobile-pushes-file`) and the AWS
               alarm sender's table (`mobile-pushes-table`), with each
@@ -601,6 +606,7 @@ def build(
     push_entries: list[dict] | None = None,
     alarm_states: dict[str, str] | None = None,
     repos: list[str] | None = None,
+    sites: dict | None = None,
     now: datetime | None = None,
 ) -> dict:
     now = now or datetime.now()
@@ -631,6 +637,7 @@ def build(
         "spend": spend_part(spend_json),
         "releases": releases_part(releases_json),
         "pushes": pushes_part(push_entries or [], alarm_states, now),
+        "sites": sites,
         "lines": lines,
         "repos": repos,
     }
@@ -743,6 +750,19 @@ def read_json_file(path: str | None) -> dict | None:
             data = None
         cached = _json_cache[str(p)] = {"key": key, "data": data}
     return cached["data"]
+
+
+def read_sites_stamp(path: str | None) -> dict | None:
+    """When the sites.json in `podbay config mobile-sites-file` last
+    changed and its size, or None when there is no such file. Only a stat:
+    the file is several megabytes and the snapshot is built every minute."""
+    if not path:
+        return None
+    try:
+        st = Path(path).expanduser().stat()
+    except OSError:
+        return None
+    return {"updated_at": int(st.st_mtime), "bytes": st.st_size} if st.st_size else None
 
 
 def read_runs_json(path: str | None) -> dict | None:

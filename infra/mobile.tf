@@ -488,7 +488,7 @@ resource "aws_apigatewayv2_integration" "mobile" {
 
 locals {
   mobile_routes = [
-    "GET /api/state", "GET /api/stats", "GET /api/me", "GET /api/messages", "POST /api/messages",
+    "GET /api/state", "GET /api/stats", "GET /api/sites", "GET /api/me", "GET /api/messages", "POST /api/messages",
     "POST /api/passkey/register/options", "POST /api/passkey/register/verify",
     "POST /api/passkey/auth/options", "POST /api/passkey/auth/verify",
     "POST /api/push",

@@ -4,6 +4,9 @@ access token. Every route lives under /api/ on the app's own CloudFront.
 
     GET  /api/state                     the Mac's last snapshot (gzip)
     GET  /api/stats                     the app's traffic and errors per day
+    GET  /api/sites                     the Sites tab's data (gzip), as the
+                                        Mac uploaded it; only when the tab
+                                        opens
     GET  /api/me                        who, whether this sign-in can send,
                                         passkeys, whether enrolment is open
     GET  /api/messages                  the caller's last 50 messages and
@@ -171,6 +174,23 @@ def load_state(max_age: float = 20) -> dict | None:
 
 
 STATS_KEY = os.environ.get("STATS_KEY", "stats/analytics.json")
+SITES_KEY = os.environ.get("SITES_KEY", "state/sites.json.gz")
+_sites_cache: dict = {"at": 0.0, "raw": None}
+
+
+def get_sites(max_age: float = 60) -> dict:
+    """The Sites tab's file, gzipped as the Mac put it (mobile.SitesUploader),
+    kept in memory for `max_age` seconds per Lambda. 404 when the Mac has
+    none, and the app then keeps the tab hidden."""
+    if time.time() - _sites_cache["at"] >= max_age or _sites_cache["raw"] is None:
+        try:
+            raw = s3().get_object(Bucket=STATE_BUCKET, Key=SITES_KEY)["Body"].read()
+        except s3().exceptions.NoSuchKey:
+            return respond(404, {"error": "no sites data from the Mac yet"})
+        _sites_cache.update(at=time.time(), raw=raw)
+    return {"statusCode": 200, "isBase64Encoded": True,
+            "headers": {"content-type": "application/json", "content-encoding": "gzip", "cache-control": "no-store"},
+            "body": base64.b64encode(_sites_cache["raw"]).decode()}
 
 
 def get_stats() -> dict:
@@ -486,6 +506,8 @@ def handler(event: dict, context=None) -> dict:
         return get_state()
     if route == "GET /api/stats":
         return get_stats()
+    if route == "GET /api/sites":
+        return get_sites()
     if route == "GET /api/me":
         return me(claims)
     if route == "GET /api/messages":

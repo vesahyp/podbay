@@ -254,3 +254,26 @@ def test_double_underscores_in_a_name_are_no_bold_and_say_has_the_reply_limits(m
     monkeypatch.setattr(app_mod.mobile_mod, "say", lambda *a: calls.append(a) or "1")
     monkeypatch.setattr(app_mod.mobile_mod, "Store", lambda: None)
     assert app_mod.cmd_say("- one\n- two") == 2 and calls == []
+
+
+def test_the_sites_file_goes_up_once_per_change(tmp_path):
+    puts: list[bytes] = []
+    up = mobile.SitesUploader(put=puts.append)
+    f = tmp_path / "sites.json"
+    assert up.tick(str(f)) is False  # no file yet
+    f.write_text('{"s": [1]}')
+    assert up.tick(str(f)) is True
+    assert json.loads(gzip.decompress(puts[0])) == {"s": [1]}
+    assert up.tick(str(f)) is False  # unchanged
+    f.write_text('{"s": [1, 2]}')
+    assert up.tick(str(f)) is True
+    assert len(puts) == 2
+
+
+def test_a_broken_sites_file_is_not_uploaded(tmp_path):
+    puts: list[bytes] = []
+    up = mobile.SitesUploader(put=puts.append)
+    f = tmp_path / "sites.json"
+    f.write_text('{"s": [')
+    assert up.tick(str(f)) is False and puts == []
+    assert up.tick("") is False

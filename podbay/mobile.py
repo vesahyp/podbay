@@ -4,7 +4,8 @@ call goes out from the Mac; nothing comes in.
 - Upload: the podbay screen builds the snapshot (snapshot.py) every
   SNAPSHOT_EVERY seconds and puts it, gzipped, in the state bucket when
   it changed, or when HEARTBEAT seconds have passed, so the app can tell
-  a quiet Mac from one that stopped.
+  a quiet Mac from one that stopped. The Sites tab's file goes up apart
+  from it, when it changes (SitesUploader).
 - Delivery: every POLL_EVERY seconds the screen reads the messages the
   app queued in the last few hours. One whose `expires` has passed is
   marked expired and never typed. One from the test user is marked
@@ -53,6 +54,7 @@ LOOK_BACK = 3 * 3600  # longer than the API's 2 hour expiry, so every queued ite
 ENROL_MINUTES = 15
 POOL_NAME = "podbay-mobile"
 STATE_KEY = "state/state.json.gz"
+SITES_KEY = "state/sites.json.gz"
 DEFAULT_BUCKET = "podbay-mobile-state"
 DEFAULT_TABLE = "podbay-mobile"
 
@@ -119,6 +121,47 @@ class Uploader:
         self._put(gzip.compress(json.dumps(state, default=str).encode(), mtime=0))
         self._last_print = mark
         self._last_at = now
+        return True
+
+
+class SitesUploader:
+    """Puts the Sites tab's file (`podbay config mobile-sites-file`),
+    gzipped, at SITES_KEY when it changed. It is several megabytes, so it
+    rides apart from the minute snapshot, and the app fetches it from
+    GET /api/sites only when the tab opens. A missing file is skipped."""
+
+    def __init__(self, put=None):
+        self._put = put or self._s3_put
+        self._last: tuple[int, int] | None = None
+
+    @staticmethod
+    def _s3_put(body: bytes) -> None:
+        session().client("s3").put_object(Bucket=bucket(), Key=SITES_KEY, Body=body,
+                                          ContentType="application/json", ContentEncoding="gzip")
+
+    def tick(self, path: str | None) -> bool:
+        """True when the file was uploaded."""
+        if not path:
+            return False
+        p = os.path.expanduser(path)
+        try:
+            st = os.stat(p)
+            mark = (st.st_mtime_ns, st.st_size)
+            if mark == self._last or not st.st_size:
+                return False
+            with open(p, "rb") as f:
+                raw = f.read()
+        except OSError:
+            return False
+        try:
+            json.loads(raw)
+        except ValueError:
+            # A half-written or broken file never goes up, and never holds
+            # up the snapshot's own upload.
+            log.warning("mobile sites file is not JSON: %s", p)
+            return False
+        self._put(gzip.compress(raw, mtime=0))
+        self._last = mark
         return True
 
 
