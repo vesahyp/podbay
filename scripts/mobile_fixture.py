@@ -7,7 +7,7 @@ chat messages, Head Jeeves' own lines and replies to board lines.
     ... python scripts/mobile_fixture.py --app DIR --prefix before --no-check
     ... python scripts/mobile_fixture.py --part installed     one part alone
 
-The parts (screens, stuck, installed, blur) are independent, each with its
+The parts (screens, stuck, installed, blur, sites) are independent, each with its
 own browser, so they can run at the same time.
 
 --app points at another copy of the app (an old commit, for a before
@@ -37,6 +37,8 @@ REPO = Path(__file__).resolve().parent.parent
 FIX = REPO / "tests" / "fixtures" / "mobile"
 OUT = REPO / ".shots"
 ORIGIN = "https://app.podbay.test"
+# The Sites tab's made-up file (scripts/sites_fixture.py).
+SITES = json.loads((FIX / "sites.json").read_text())
 TIME_KEYS = ("created", "delivered_at", "replied_at")
 # podbay/model.py WAITING_ORANGE, the colour of a session that asks.
 sys.path.insert(0, str(REPO))
@@ -142,7 +144,8 @@ async def fixture_context(p, app_dir: Path, state: dict, msgs: dict, me: dict, e
     async def serve(route):
         url = route.request.url[len(ORIGIN):].split("?")[0].split("#")[0]
         if url.startswith("/api/"):
-            body = {"/api/state": state, "/api/me": me, "/api/messages": msgs, "/api/stats": {"days": []}}.get(url)
+            body = {"/api/state": state, "/api/me": me, "/api/messages": msgs, "/api/stats": {"days": []},
+                    "/api/sites": SITES if state.get("sites") else None}.get(url)
             if body is None:
                 return await route.fulfill(status=404, json={"error": "fixture"})
             return await route.fulfill(json=body)
@@ -369,8 +372,9 @@ async def short_pages(p, app_dir: Path, state: dict, msgs: dict, prefix: str, ch
         shot = base64.b64encode(await page.screenshot()).decode()
         await frame.set_content(f'<meta name="viewport" content="width=device-width"><body style="margin:0;background:#050505"><img width="393" src="data:image/png;base64,{shot}">')
         await frame.screenshot(path=str(OUT / f"mobile-fixture-{prefix}-installed-{name}.png"))
-        whole = len(m["tabs"]) == 5 and all(t and bottom <= m["drawn"] for t, bottom in m["tabs"])
-        check(f"installed, {what}: the bar shows all five names", whole, m)
+        want = 6 if served.get("sites") else 5
+        whole = len(m["tabs"]) == want and all(t and bottom <= m["drawn"] for t, bottom in m["tabs"])
+        check(f"installed, {what}: the bar shows all {want} names", whole, m)
         if not stays_short:
             check(f"installed, {what}: the bar ends at the screen's edge", abs(m["bar"] - SCREEN_H) <= 1 and m["drawn"] == SCREEN_H, m)
 
@@ -383,7 +387,7 @@ async def short_pages(p, app_dir: Path, state: dict, msgs: dict, prefix: str, ch
     await bar("empty Board after launch", "launch")
     await open_tab("machine")
     await fit()
-    for tab in ("board", "machine", "nightly", "thread", "pushes"):
+    for tab in ("board", "machine", "nightly", "thread", "pushes", "sites"):
         await open_tab(tab)
         await bar(f"short {tab}", f"short-{tab}")
         if tab in ("board", "nightly"):
@@ -415,7 +419,7 @@ async def short_pages(p, app_dir: Path, state: dict, msgs: dict, prefix: str, ch
     talk.update(msgs)
     await page.goto("about:blank")
     await page.goto(f"{ORIGIN}/#board", wait_until="networkidle")
-    for tab in ("board", "machine", "nightly", "thread", "pushes"):
+    for tab in ("board", "machine", "nightly", "thread", "pushes", "sites"):
         await open_tab(tab)
         await fit()
         await page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
@@ -424,6 +428,117 @@ async def short_pages(p, app_dir: Path, state: dict, msgs: dict, prefix: str, ch
             .reduce((y, e) => Math.max(y, e.getBoundingClientRect().bottom), 0);
             return (document.querySelector('.composer') || document.querySelector('#tabs')).getBoundingClientRect().top - last; }""")
         check(f"installed, full {tab}: the last item is clear of the bar", gap >= 0, gap)
+    await browser.close()
+
+
+async def sites_checks(p, app_dir: Path, state: dict, msgs: dict, prefix: str, check, real: str | None = None) -> None:
+    """The Sites tab in WebKit on an iPhone 16: it fetches its file only when
+    it opens, every section draws, and a tap on each kind of row filters,
+    with the filter shown as a chip that removes it. `real` swaps in a
+    sites.json from the Mac for a local look (the shots stay in .shots/)."""
+    global SITES
+    if real:
+        SITES = json.loads(Path(real).read_text())
+    browser, ctx = await fixture_context(p, app_dir, state, msgs, fixture_me(), engine="webkit")
+    page = await ctx.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    asked: list[str] = []
+    page.on("request", lambda r: asked.append(r.url) if "/api/sites" in r.url else None)
+    shot = 0
+
+    async def snap(name: str) -> None:
+        nonlocal shot
+        shot += 1
+        height = await page.evaluate("document.documentElement.scrollHeight")
+        await page.set_viewport_size({"width": 393, "height": max(852, height)})
+        await page.screenshot(path=str(OUT / f"mobile-fixture-{prefix}-sites-{shot:02d}-{name}.png"))
+        await page.set_viewport_size({"width": 393, "height": 852})
+
+    async def tap(sel: str) -> None:
+        await page.locator(sel).first.click()
+        await page.wait_for_timeout(150)
+
+    async def text() -> str:
+        return await page.locator("main").inner_text()
+
+    await page.goto(f"{ORIGIN}/#board", wait_until="networkidle")
+    check("sites: the file is not fetched before the tab opens", not asked, asked)
+    await tap("#tabs [data-tab=sites]")
+    await page.wait_for_selector("main .stiles")
+    check("sites: the file is fetched when the tab opens", len(asked) == 1, asked)
+    await snap("all")
+    before = await text()
+    for metric in ("c", "i", "err", "v"):
+        await tap(f"[data-smetric={metric}]")
+        check(f"sites: the {metric} tile picks the list", await page.locator(f".stile.m-{metric}.on, .stile.on[data-smetric={metric}]").count() == 1)
+        if metric == "i":
+            await snap("impressions")
+    await page.locator("svg [data-stip]").nth(5).click()
+    check("sites: a tap on the chart reads a day", "same day before" in await page.locator(".sread").first.inner_text())
+    await tap("[data-shtab=loc]")
+    await tap("main .brow[data-sfilter]")
+    check("sites: a row tap filters every site", await page.locator(".fchip").count() == 1 and await text() != before)
+    await snap("filtered")
+    await tap(".fchip button")
+    check("sites: the chip's × removes the filter", await page.locator(".fchip").count() == 0)
+    for k, name in ((0, "7 days"), (2, "3 months"), (1, "28 days")):
+        await page.locator("[data-speriod]").nth(k).click()
+        await page.wait_for_timeout(150)
+        check(f"sites: {name} draws", await page.locator("[data-speriod].on").inner_text() == name)
+    first_site = await page.locator(".slist .siterow").first.get_attribute("data-ssite")
+    await tap(".slist .siterow")
+    await page.wait_for_selector("main [data-sback]")
+    await snap("site")
+    for m in ("s", "pv", "err", "v"):
+        await tap(f"[data-sm={m}]")
+    for tab in ("page", "loc", "dev", "src"):
+        await tap(f"[data-sstab={tab}]")
+    total = await page.locator(".stile").first.inner_text()
+    await tap("main .brow[data-sfilter=src]")
+    check("sites: a source filters the site page", await page.locator(".fchip").count() == 1 and await page.locator(".stile").first.inner_text() != total)
+    await tap(".fchip button")
+    if await page.locator("[data-sgtab]").count():
+        for tab in ("k", "co", "dv", "q"):
+            await tap(f"[data-sgtab={tab}]")
+        await snap("site-google")
+        g_before = await page.locator(".grid3").inner_text()
+        await tap("main .grow[data-sgfilter]")
+        check("sites: a search row filters Found on Google", await page.locator(".fchip").count() == 1 and await page.locator(".grid3").inner_text() != g_before)
+        await snap("site-google-filtered")
+        await tap(".fchip button")
+        await tap("[data-ssearch]")
+        check("sites: Open in Search opens the Search section", await page.locator("[data-ssec=search].on").count() == 1)
+    await tap("[data-ssec=search]")
+    await snap("search")
+    for k in ("pos", "i", "c"):
+        await tap(f"[data-sgon={k}]")
+    await tap("[data-sgon=c]")
+    await tap("[data-sgon=i]")
+    hosts = await page.locator("[data-sghost]").count()
+    check("sites: Search offers every host with Search Console data", hosts >= 2, hosts)
+    await page.locator("[data-sghost]").nth(hosts - 1).click()
+    await page.wait_for_timeout(150)
+    for tab in ("k", "co", "dv", "q"):
+        await tap(f"[data-sgtab={tab}]")
+        if await page.locator("main .grow[data-sgfilter]").count():
+            await tap("main .grow[data-sgfilter]")
+    check("sites: Search filters stack as chips", await page.locator(".fchip").count() >= 2)
+    await snap("search-filtered")
+    await tap(".fchips .btn")
+    check("sites: Clear all removes every chip", await page.locator(".fchip").count() == 0)
+    await tap("[data-ssec=insights]")
+    await snap("insights")
+    if await page.locator(".ins .btn").count():
+        await tap(".ins .btn")
+    await tap("[data-ssec=health]")
+    await snap("health")
+    if await page.locator(".hgroup .siterow").count():
+        await tap(".hgroup .siterow")
+        check("sites: a site in Health opens it", await page.locator("[data-sback]").count() == 1)
+    check("sites: a site opened from the list stays named", bool(first_site))
+    check("sites: one fetch for all of it", len(asked) == 1, asked)
+    check("sites: no page errors", not errors, errors)
     await browser.close()
 
 
@@ -474,7 +589,8 @@ async def main() -> int:
     ap.add_argument("--app", default=str(REPO / "mobile" / "app"))
     ap.add_argument("--prefix", default="after")
     ap.add_argument("--no-check", action="store_true")
-    ap.add_argument("--part", choices=("screens", "stuck", "installed", "blur"), help="run one part; all by default")
+    ap.add_argument("--part", choices=("screens", "stuck", "installed", "blur", "sites"), help="run one part; all by default")
+    ap.add_argument("--sites", help="a real sites.json for the sites part, for a local look; shots only, never committed")
     args = ap.parse_args()
     app_dir = Path(args.app)
     OUT.mkdir(exist_ok=True)
@@ -608,6 +724,8 @@ async def main() -> int:
             await short_pages(p, app_dir, state, msgs, args.prefix, check)
         if args.part in (None, "blur"):
             await blur_checks(p, app_dir, state, msgs, check)
+        if args.part in (None, "sites"):
+            await sites_checks(p, app_dir, state, msgs, args.prefix, check, args.sites)
 
     print(f"→ {OUT}/mobile-fixture-{args.prefix}-*.png")
     if failures:

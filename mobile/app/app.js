@@ -631,6 +631,26 @@
     });
   }
 
+  // ---- sites (mobile/app/sites.js; the file comes from GET /api/sites) -------------
+  // Fetched only when the tab opens, and again when the snapshot's stamp
+  // says the Mac has a newer file. No stamp: no data, and no tab.
+
+  function sitesTab(s) {
+    if (!s.sites) return '<h1>Sites</h1><p class="none">The Mac sends no sites data.</p>';
+    if (app.sitesFor !== s.sites.updated_at && !app.sitesLoading) loadSites(s.sites.updated_at);
+    if (!app.sites) return '<h1>Sites</h1><p class="sub boot">' + esc(app.sitesError || "Loading…") + "</p>";
+    app.sitesUi = app.sitesUi || window.PodbaySites.initialUi();
+    return window.PodbaySites.render(app.sites, app.sitesUi);
+  }
+  function loadSites(stamp) {
+    app.sitesLoading = true;
+    return api("GET", "sites").then(function (raw) {
+      app.sites = window.PodbaySites.prepare(raw); app.sitesFor = stamp; app.sitesError = "";
+    }, function (e) {
+      app.sitesFor = stamp; app.sitesError = e.status === 404 ? "The Mac has not sent the sites data yet." : "Could not load the sites data: " + e.message;
+    }).finally(function () { app.sitesLoading = false; if (app.route === "sites") render(); });
+  }
+
   // ---- AWS costs (the snapshot's spend part: the monthly aws-costs report) --------
   // A service keeps one colour in every account and every filter: the 8
   // services that cost most over all accounts get the categorical slots in
@@ -1004,6 +1024,7 @@
     nightly: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
     thread: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
     pushes: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+    sites: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.2 2.5 13.8 0 16M12 4c-2.5 2.2-2.5 13.8 0 16"/></svg>',
   };
   function tabs(on) {
     var s = app.state, dec = s ? (s.board.sections.decision || []).length : 0, bad = 0;
@@ -1014,6 +1035,7 @@
     var alarms = Object.keys(open).length;
     return [["board", "Board", dec ? '<span class="badge amber">' + dec + "</span>" : ""], ["machine", "Machine", s && s.machine.overloaded ? '<span class="badge">!</span>' : ""],
       ["nightly", "Nightly", bad ? '<span class="badge">' + bad + "</span>" : ""], ["thread", "Thread", queued ? '<span class="badge">' + queued + "</span>" : ""], ["pushes", "Pushes", alarms ? '<span class="badge">' + alarms + "</span>" : ""]]
+      .concat(s && s.sites ? [["sites", "Sites", ""]] : [])
       .map(function (t) { return '<button class="tab' + (t[0] === on ? " on" : "") + '" type="button" data-tab="' + t[0] + '" aria-current="' + (t[0] === on ? "page" : "false") + '">' + ICONS[t[0]] + t[1] + t[2] + "</button>"; }).join("");
   }
   function freshness() {
@@ -1065,6 +1087,7 @@
       else if (app.route === "costs") html = costs(s);
       else if (app.route === "releases") html = releases(s);
       else if (app.route === "pushes") html = pushes(s);
+      else if (app.route === "sites") html = sitesTab(s);
       else html = board(s);
       if (app.error && s) html = '<p class="err">' + esc(app.error) + "</p>" + html;
       if (app.route !== "thread") html += '<div class="row gap"><button class="btn ghost" type="button" data-signout="1">Sign out</button></div>';
@@ -1129,7 +1152,7 @@
       app.route = "nightly";
       app.sheet = { kind: "log", label: parts[1], day: parts[2] };
     } else {
-      app.route = ["board", "machine", "nightly", "thread", "stats", "costs", "releases", "pushes"].indexOf(parts[0]) >= 0 ? parts[0] : "board";
+      app.route = ["board", "machine", "nightly", "thread", "stats", "costs", "releases", "pushes", "sites"].indexOf(parts[0]) >= 0 ? parts[0] : "board";
     }
     if (app.route === "thread") { app.stick = true; loadMessages(); }
     if (app.route === "stats") loadStats();
@@ -1258,6 +1281,18 @@
       track("costs-bar", {});
       render();
       return;
+    }
+    var stap = app.route === "sites" && app.sites && ev.target.closest && ev.target.closest("main [data-stip], main button");
+    if (stap) {
+      var how = window.PodbaySites.click(stap, app.sitesUi);
+      if (how) {
+        if (ev.isTrusted) track("sites", { what: Object.keys(stap.dataset)[0] || "" });
+        render();
+        if (how === "top") window.scrollTo(0, 0);
+        var picked = document.querySelector(".hchips .on");
+        if (picked && picked.parentNode.scrollTo) picked.parentNode.scrollTo({ left: picked.offsetLeft - 16 });
+        return;
+      }
     }
     var fold = ev.target.closest && ev.target.closest("[data-fold]");
     if (fold && !(ev.target.closest("a"))) {

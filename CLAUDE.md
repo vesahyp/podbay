@@ -44,6 +44,8 @@ make mobile-test   the live app on an emulated iPhone 16 as the test user,
                   test message through to the Mac. Shots into .shots/
 make mobile-fixture the app on an iPhone 16 over tests/fixtures/mobile, no
                   AWS: shots into .shots/ and the chat order checks;
+                  --part sites --sites <file> walks the Sites tab over a
+                  real sites file, shots only;
                   BEFORE=<commit> also shoots that commit's app. The
                   tab bar with short pages is checked in WebKit; the
                   script's --part runs one part alone
@@ -149,7 +151,15 @@ mobile/app/         the phone app, static, no build: index, app.js, app.css,
                       scripts/thread_check.mjs), auth.js (the sign-in;
                       only Cognito's refusal of the refresh token signs
                       the phone out; scripts/auth_check.mjs), sw.js (shell cache, push,
-                      tap), the vendored tracker
+                      tap), the vendored tracker, sites.js (the Sites
+                      tab: every site's visits, Google search, speed and
+                      errors, counted in the app from GET /api/sites, which
+                      it fetches only when the tab opens; the tab shows only
+                      when the snapshot's `sites` stamp says the Mac has the
+                      file, podbay config mobile-sites-file; tested in Node
+                      by scripts/sites_check.mjs over the made-up
+                      tests/fixtures/mobile/sites.json that
+                      scripts/sites_fixture.py writes)
   podbay/mobile.py  the Mac side: snapshot upload, the 15 s message poll,
                       podbay reply, podbay say (Head Jeeves' own lines in
                       the thread), podbay mobile ..., push registration
