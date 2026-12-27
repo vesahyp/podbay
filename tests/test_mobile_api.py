@@ -89,10 +89,34 @@ def test_sites_hands_over_the_gzip_as_the_mac_put_it(monkeypatch):
     fake = S3()
     fake.gone = True
     monkeypatch.setattr(api, "s3", lambda: fake)
-    monkeypatch.setattr(api, "_sites_cache", {"at": 0.0, "raw": None})
     claims = {"requestContext": {"authorizer": {"jwt": {"claims": {"sub": "x", "token_use": "access"}}}}}
     assert api.handler({"routeKey": "GET /api/sites", **claims})["statusCode"] == 404
     fake.gone = False
     res = api.handler({"routeKey": "GET /api/sites", **claims})
     assert res["statusCode"] == 200 and res["headers"]["content-encoding"] == "gzip" and S3.key == api.SITES_KEY
     assert json.loads(gzip.decompress(base64.b64decode(res["body"]))) == {"s": []}
+
+
+def test_sites_is_read_fresh_so_a_new_stamp_never_gets_old_data(monkeypatch):
+    # The phone sees a new stamp only after the Mac put the new file (the
+    # file goes up first), and S3 reads are consistent: a read without a
+    # cache always returns the file of that stamp.
+    import base64
+    import gzip
+    import json
+
+    bodies = [gzip.compress(b'{"v": 1}', mtime=0), gzip.compress(b'{"v": 2}', mtime=0)]
+
+    class S3:
+        exceptions = type("E", (), {"NoSuchKey": KeyError})
+
+        def get_object(self, Bucket, Key):
+            return {"Body": type("B", (), {"read": lambda _self: bodies[0]})()}
+
+    monkeypatch.setattr(api, "s3", lambda: S3())
+    claims = {"requestContext": {"authorizer": {"jwt": {"claims": {"sub": "x", "token_use": "access"}}}}}
+    first = api.handler({"routeKey": "GET /api/sites", **claims})
+    bodies.pop(0)
+    second = api.handler({"routeKey": "GET /api/sites", **claims})
+    assert json.loads(gzip.decompress(base64.b64decode(first["body"]))) == {"v": 1}
+    assert json.loads(gzip.decompress(base64.b64decode(second["body"]))) == {"v": 2}

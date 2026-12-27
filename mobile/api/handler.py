@@ -175,33 +175,20 @@ def load_state(max_age: float = 20) -> dict | None:
 
 STATS_KEY = os.environ.get("STATS_KEY", "stats/analytics.json")
 SITES_KEY = os.environ.get("SITES_KEY", "state/sites.json.gz")
-_sites_cache: dict = {"at": 0.0, "raw": None}
 
 
-def get_sites(max_age: float = 60) -> dict:
-    """The Sites tab's file, gzipped as the Mac put it (mobile.SitesUploader),
-    kept in memory for `max_age` seconds per Lambda. 404 when the Mac has
-    none, and the app then keeps the tab hidden."""
-    if time.time() - _sites_cache["at"] >= max_age or _sites_cache["raw"] is None:
-        try:
-            raw = s3().get_object(Bucket=STATE_BUCKET, Key=SITES_KEY)["Body"].read()
-        except s3().exceptions.NoSuchKey:
-            return respond(404, {"error": "no sites data from the Mac yet"})
-        _sites_cache.update(at=time.time(), raw=raw)
+def get_sites() -> dict:
+    """The Sites tab's file, gzipped as the Mac put it (mobile.SitesUploader).
+    Read from S3 on every call, no cache: the Mac puts the file before the
+    snapshot that carries its new stamp, and S3 reads are consistent, so the
+    app never gets an old file for a new stamp. 404 when the Mac has none."""
+    try:
+        raw = s3().get_object(Bucket=STATE_BUCKET, Key=SITES_KEY)["Body"].read()
+    except s3().exceptions.NoSuchKey:
+        return respond(404, {"error": "no sites data from the Mac yet"})
     return {"statusCode": 200, "isBase64Encoded": True,
             "headers": {"content-type": "application/json", "content-encoding": "gzip", "cache-control": "no-store"},
-            "body": base64.b64encode(_sites_cache["raw"]).decode()}
-
-
-def get_stats() -> dict:
-    """The app's own traffic and errors, one row per day, as the nightly
-    podbay-mobile-traffic pipeline publishes it."""
-    try:
-        raw = s3().get_object(Bucket=STATE_BUCKET, Key=STATS_KEY)["Body"].read()
-    except s3().exceptions.NoSuchKey:
-        return respond(200, {"days": []})
-    return {"statusCode": 200, "headers": {"content-type": "application/json", "cache-control": "no-store"},
-            "body": '{"days": ' + raw.decode() + "}"}
+            "body": base64.b64encode(raw).decode()}
 
 
 def get_state() -> dict:
