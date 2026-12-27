@@ -1,4 +1,4 @@
-.PHONY: setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill human-sessions tracker-pin tracker-check
+.PHONY: mobile-sites-check setup help run list test check install ship install-skill shots page-shots stats-shots mobile-shots mobile-fixture plan apply outputs deploy analytics live-build live-pin live-check live-logs live-backfill human-sessions tracker-pin tracker-check
 
 PODBAY := uv run --project .
 # The installed copy: a worktree at origin/main that scripts/release moves.
@@ -216,6 +216,12 @@ mobile-deploy: | infra/.terraform
 # The live app on an emulated iPhone 16 as the test user; screenshots into
 # .shots/. SEND=1 also adds a virtual passkey (inside a window this opens)
 # and sends one test message, which the Mac never types.
+# The live Sites tab as the test user in WebKit, against the Mac's file:
+# make mobile-sites-check SITES=~/path/to/sites.json
+mobile-sites-check: | infra/.terraform
+	@$(PODBAY) --with playwright python -m playwright install webkit >/dev/null
+	@$(MOBILE_ENV) $(PODBAY) --with playwright python scripts/mobile_sites_check.py --sites $(SITES)
+
 mobile-test: | infra/.terraform
 	@node scripts/sw_check.mjs
 	@node scripts/auth_check.mjs

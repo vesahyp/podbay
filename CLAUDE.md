@@ -42,6 +42,9 @@ make mobile-deploy the app (mobile/app/) to its bucket; writes config.js
 make mobile-test   the live app on an emulated iPhone 16 as the test user,
                   plus the service worker in Node; SEND=1 also sends one
                   test message through to the Mac. Shots into .shots/
+make mobile-sites-check SITES=<file>  the live Sites tab as the test user
+                  in WebKit: six names in the bar, one fetch, three numbers
+                  equal to the Mac's sites file
 make mobile-fixture the app on an iPhone 16 over tests/fixtures/mobile, no
                   AWS: shots into .shots/ and the chat order checks;
                   --part sites --sites <file> walks the Sites tab over a
