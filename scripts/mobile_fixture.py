@@ -474,8 +474,26 @@ async def sites_checks(p, app_dir: Path, state: dict, msgs: dict, prefix: str, c
         check(f"sites: the {metric} tile picks the list", await page.locator(f".stile.m-{metric}.on, .stile.on[data-smetric={metric}]").count() == 1)
         if metric == "i":
             await snap("impressions")
-    await page.locator("svg [data-stip]").nth(5).click()
-    check("sites: a tap on the chart reads a day", "same day before" in await page.locator(".sread").first.inner_text())
+    # A press and a drag read the day nearest the finger (finding 7).
+    chart = page.locator("svg.schart").first
+    box = await chart.bounding_box()
+    geo = await chart.evaluate("e => ({x: +e.dataset.scx, w: +e.dataset.scw, n: +e.dataset.scn, v: +e.dataset.scv})")
+    def at(k: int) -> float:
+        return box["x"] + (geo["x"] + k * geo["w"] / (geo["n"] - 1)) / geo["v"] * box["width"]
+    async def marker() -> float:
+        return await page.locator("svg.schart").first.evaluate("e => { const l = [...e.querySelectorAll('line')].find(x => x.getAttribute('stroke') === '#9a917c'); return l ? +l.getAttribute('x1') : -1; }")
+    want = lambda k: geo["x"] + k * geo["w"] / (geo["n"] - 1)
+    await page.mouse.move(at(5), box["y"] + box["height"] / 2)
+    await page.mouse.down()
+    await page.wait_for_timeout(120)
+    first = await marker()
+    await page.mouse.move(at(17), box["y"] + box["height"] / 2, steps=6)
+    await page.wait_for_timeout(120)
+    dragged = await marker()
+    await page.mouse.up()
+    check("sites: a tap on the chart reads the day under it", abs(first - want(5)) < 0.6, (first, want(5)))
+    check("sites: a drag moves the reading to the nearest day", abs(dragged - want(17)) < 0.6, (dragged, want(17)))
+    check("sites: the reading names the day", "same day before" in await page.locator(".sread").first.inner_text())
     await tap("[data-shtab=loc]")
     await tap("main .brow[data-sfilter]")
     check("sites: a row tap filters every site", await page.locator(".fchip").count() == 1 and await text() != before)
@@ -537,9 +555,53 @@ async def sites_checks(p, app_dir: Path, state: dict, msgs: dict, prefix: str, c
         await tap(".hgroup .siterow")
         check("sites: a site in Health opens it", await page.locator("[data-sback]").count() == 1)
     check("sites: a site opened from the list stays named", bool(first_site))
+    # Every section in every period, and a site page with its Google card.
+    for k, name in ((0, "7d"), (1, "28d"), (2, "3m")):
+        await page.locator("[data-speriod]").nth(k).click()
+        for sec in ("sites", "insights", "search", "health"):
+            await tap(f"[data-ssec={sec}]")
+            body = await text()
+            check(f"sites: {sec} over {name} draws", "NaN" not in body and "Infinity" not in body, sec)
+            if name == "3m":
+                await snap(f"{sec}-3m")
+        await tap("[data-ssec=sites]")
+        if await page.locator(".slist .siterow").count():
+            await tap(".slist .siterow")
+            if name == "3m":
+                await snap("site-3m")
+            await tap("[data-sback]")
     check("sites: one fetch for all of it", len(asked) == 1, asked)
     check("sites: no page errors", not errors, errors)
     await browser.close()
+
+
+async def sites_retry(p, app_dir: Path, state: dict, msgs: dict, check) -> None:
+    """A failed fetch of the sites file is tried again when the tab opens
+    again and when the refresh is tapped (finding 2)."""
+    for how in ("reopen", "refresh"):
+        browser, ctx = await fixture_context(p, app_dir, state, msgs, fixture_me(), engine="webkit")
+        calls = {"n": 0}
+
+        async def flaky(route):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return await route.fulfill(status=503, json={"error": "fixture"})
+            return await route.fulfill(json=SITES)
+        await ctx.route(f"{ORIGIN}/api/sites", flaky)
+        page = await ctx.new_page()
+        await page.goto(f"{ORIGIN}/#board", wait_until="networkidle")
+        await page.locator("#tabs [data-tab=sites]").click()
+        await page.wait_for_timeout(400)
+        failed = "Could not load" in await page.locator("main").inner_text()
+        if how == "reopen":
+            await page.locator("#tabs [data-tab=board]").click()
+            await page.locator("#tabs [data-tab=sites]").click()
+        else:
+            await page.locator("#fresh").click()
+        await page.wait_for_timeout(600)
+        loaded = await page.locator("main .stiles").count() > 0
+        check(f"sites: a failed fetch shows its error, and {how} tries again", failed and loaded and calls["n"] == 2, (failed, loaded, calls["n"]))
+        await browser.close()
 
 
 async def blur_checks(p, app_dir: Path, state: dict, msgs: dict, check) -> None:
@@ -725,6 +787,7 @@ async def main() -> int:
         if args.part in (None, "blur"):
             await blur_checks(p, app_dir, state, msgs, check)
         if args.part in (None, "sites"):
+            await sites_retry(p, app_dir, state, msgs, check)
             await sites_checks(p, app_dir, state, msgs, args.prefix, check, args.sites)
 
     print(f"→ {OUT}/mobile-fixture-{args.prefix}-*.png")

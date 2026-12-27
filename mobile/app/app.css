@@ -352,3 +352,7 @@ b.good { color: var(--green); } b.mid { color: var(--amber); } b.bad { color: #f
 .ins .line { font-size: 15px; }
 .sh3 { font: 600 14px var(--sans); margin: 0 0 4px; }
 .sq { color: var(--muted); font-size: 12px; margin: 6px 0 8px; }
+svg.schart { touch-action: pan-y; cursor: crosshair; }
+.gsort { background: none; border: 0; padding: 6px 0; min-height: 36px; font: 11px var(--mono); color: var(--muted); text-align: right; }
+.gsort.on { color: var(--fg); }
+.brow.nm span { color: var(--muted); font-style: italic; }

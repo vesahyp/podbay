@@ -635,19 +635,26 @@
   // Fetched only when the tab opens, and again when the snapshot's stamp
   // says the Mac has a newer file. No stamp: no data, and no tab.
 
+  // A failed fetch is not tried again on every redraw (sitesFailed), only
+  // when the tab is opened again or the refresh is tapped (sitesRetry).
   function sitesTab(s) {
     if (!s.sites) return '<h1>Sites</h1><p class="none">The Mac sends no sites data.</p>';
-    if (app.sitesFor !== s.sites.updated_at && !app.sitesLoading) loadSites(s.sites.updated_at);
-    if (!app.sites) return '<h1>Sites</h1><p class="sub boot">' + esc(app.sitesError || "Loading…") + "</p>";
+    var stamp = s.sites.updated_at;
+    if (app.sitesFor !== stamp && !app.sitesLoading && app.sitesFailed !== stamp) loadSites(stamp);
+    var err = app.sitesError ? '<p class="err">' + esc(app.sitesError) + "</p>" : "";
+    if (!app.sites) return '<h1>Sites</h1>' + (err || '<p class="sub boot">Loading…</p>');
     app.sitesUi = app.sitesUi || window.PodbaySites.initialUi();
-    return window.PodbaySites.render(app.sites, app.sitesUi);
+    return err + window.PodbaySites.render(app.sites, app.sitesUi);
   }
+  function retrySites() { app.sitesFailed = null; }
   function loadSites(stamp) {
     app.sitesLoading = true;
     return api("GET", "sites").then(function (raw) {
-      app.sites = window.PodbaySites.prepare(raw); app.sitesFor = stamp; app.sitesError = "";
+      app.sites = window.PodbaySites.prepare(raw); app.sitesFor = stamp; app.sitesFailed = null; app.sitesError = "";
     }, function (e) {
-      app.sitesFor = stamp; app.sitesError = e.status === 404 ? "The Mac has not sent the sites data yet." : "Could not load the sites data: " + e.message;
+      app.sitesFailed = stamp;
+      var why = e.status === 404 ? "The Mac has not sent the sites data yet." : "Could not load the sites data: " + e.message + ".";
+      app.sitesError = app.sites ? why + " This is the file from before. Tap the time at the top to try again." : why + " Tap the time at the top to try again.";
     }).finally(function () { app.sitesLoading = false; if (app.route === "sites") render(); });
   }
 
@@ -1282,7 +1289,7 @@
       render();
       return;
     }
-    var stap = app.route === "sites" && app.sites && ev.target.closest && ev.target.closest("main [data-stip], main button");
+    var stap = app.route === "sites" && app.sites && ev.target.closest && ev.target.closest("main button");
     if (stap) {
       var how = window.PodbaySites.click(stap, app.sitesUi);
       if (how) {
@@ -1304,7 +1311,7 @@
     }
     var t = ev.target.closest("button");
     if (!t) return;
-    if (t.dataset.tab) { app.sheet = null; go(t.dataset.tab, "", ev.isTrusted); if (t.dataset.tab === "thread") loadMessages(); return; }
+    if (t.dataset.tab) { app.sheet = null; if (t.dataset.tab === "sites") retrySites(); go(t.dataset.tab, "", ev.isTrusted); if (t.dataset.tab === "thread") loadMessages(); return; }
     if (t.dataset.close) { closeSheet(); return; }
     if (t.dataset.tested) { markTested(t, ev.isTrusted); return; }
     if (t.dataset.reply) {
@@ -1342,8 +1349,33 @@
     if (t.dataset.csvc) { var cs = costsPrefs(); if (cs.hidden[t.dataset.csvc]) delete cs.hidden[t.dataset.csvc]; else cs.hidden[t.dataset.csvc] = 1; saveCosts(); track("costs-service", { on: cs.hidden[t.dataset.csvc] ? 0 : 1 }); render(); return; }
     if (t.dataset.signout) { signOut(); return; }
     if (t.dataset.restart) { signin = { stage: "email", email: "", session: "", err: "" }; render(); return; }
-    if (t.id === "fresh") { loadState(); return; }
+    if (t.id === "fresh") { retrySites(); loadState(); return; }
   });
+
+  // The Sites tab's charts: a press reads the day nearest the finger, and a
+  // drag moves the reading (finding 7: a day of 3 months is 3 px wide).
+  var chartPress = null;
+  function readChart(ev, svg) {
+    var r = svg.getBoundingClientRect(), d = svg.dataset;
+    var x = (ev.clientX - r.left) / r.width * Number(d.scv), n = Number(d.scn);
+    var k = Math.max(0, Math.min(n - 1, Math.round((x - Number(d.scx)) / Number(d.scw) * (n - 1))));
+    var ui = app.sitesUi, tip = ui.tip;
+    if (tip && tip.id === d.sc && tip.k === k) return;
+    ui.tip = { id: d.sc, k: k };
+    render();
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    var svg = app.route === "sites" && app.sitesUi && ev.target.closest && ev.target.closest("svg.schart");
+    if (!svg) return;
+    chartPress = svg.dataset.sc;
+    readChart(ev, svg);
+  });
+  document.addEventListener("pointermove", function (ev) {
+    if (!chartPress) return;
+    var svg = document.querySelector('svg.schart[data-sc="' + chartPress + '"]');
+    if (svg) readChart(ev, svg);
+  });
+  ["pointerup", "pointercancel"].forEach(function (name) { document.addEventListener(name, function () { chartPress = null; }); });
 
   document.addEventListener("submit", function (ev) {
     ev.preventDefault();
