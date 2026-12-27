@@ -8,6 +8,11 @@ never here, and no rule here carries the story of how it was learned.
 
 - Before a first prompt, look in the sibling repos for an existing solution
   and name it in the prompt.
+- A brief for a fresh design or an outside view is the exception: it
+  carries only the user's request, who uses it, and the access and safety
+  rules. Leave out earlier chat, our own version and its verdicts. When the
+  request names a reference, the agent opens it first, and you compare the
+  result with it before you send or recommend it.
 - Never print credentials; do not read `~/.aws/config` or
   `~/.aws/credentials`, use `aws configure list` or `aws sts
   get-caller-identity`.
