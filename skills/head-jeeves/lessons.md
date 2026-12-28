@@ -102,6 +102,10 @@ never here, and no rule here carries the story of how it was learned.
 - Before you give a URL, open it yourself (`curl` and a headless Playwright
   look) and check it shows the feature. A port another checkout serves
   sends the user to the wrong app: check with `lsof -iTCP -sTCP:LISTEN`.
+- Visible work goes on the board as ready only after you looked at the shots
+  yourself: phone size, each language. A count that the element is there is
+  not a look. Hard to read, badly placed or a wrong number format goes back
+  to the session first.
 - Before a hand step goes on the board, check with the access already here
   that it is still needed.
 
