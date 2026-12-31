@@ -94,6 +94,14 @@ never here, and no rule here carries the story of how it was learned.
   risk in one line: the harm, how long it lasts, who can reach it. A
   small risk goes to the queue with one line to the user and starts no
   session; a shared tool release needs a risk that justifies it.
+- When something the user paid for fails, first find who sold it and when,
+  then lead with the claim against that seller. Other routes come second.
+- When a problem may have happened before, search the user's notes and mail
+  for its history before the first advice. Put a lasting fact from the chat
+  on its notes page in the same turn.
+- Before you recommend a purchase or a procedure, check the maker's manual
+  for the user's exact model and that the product physically fits. Until
+  then call it a candidate.
 
 ## Hand steps
 
