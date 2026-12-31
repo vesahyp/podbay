@@ -29,7 +29,7 @@ BLUE = "#6aa8f0"
 SPARK = "▁▂▃▄▅▆▇█"
 CELL = {
     "ok": ("■", GREEN), "fail": ("■", RED), "skip": ("■", AMBER), "miss": ("□", RED),
-    "pending": ("·", DIM), "none": (" ", DIM), "unknown": ("░", DIM),
+    "running": ("◐", BLUE), "pending": ("·", DIM), "none": (" ", DIM), "unknown": ("░", DIM),
 }
 PHASE_COLOR = {"startup": "#3987e5", "metastore": "#d95926", "spark": "#199e70", "reads": "#c98500",
                "transform": "#d55181", "writes": "#008300", "stats": "#9085e9", "nodes": "#4f5560",
@@ -220,7 +220,7 @@ def _nightly(t: Text, n: dict) -> None:
             t.append(f"{ch}  ", style=style)
         t.append(f"{j.get('at', '')}\n", style=DIM)
     t.append("  ", style=DIM)
-    for state, word in (("ok", "passed"), ("fail", "failed"), ("skip", "skipped"), ("miss", "did not run"), ("unknown", "no record")):
+    for state, word in (("ok", "passed"), ("fail", "failed"), ("skip", "skipped"), ("running", "running now"), ("miss", "did not run"), ("unknown", "no record")):
         ch, style = CELL[state]
         t.append(ch, style=style)
         t.append(f" {word}  ", style=DIM)

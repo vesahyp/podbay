@@ -106,6 +106,7 @@ details.table td, details.table th { text-align: left; padding: 2px 4px; border-
 .cell.ok { background: var(--ok); }
 .cell.fail { background: var(--red); }
 .cell.skip { background: var(--skip); }
+.cell.running { background: var(--blue); }
 .cell.miss { background: transparent; border: 2px solid var(--red); }
 .cell.pending { background: transparent; border: 1px dashed #4a433a; }
 .cell.unknown { background: repeating-linear-gradient(135deg, #1a1816 0 4px, #24201c 4px 8px); }
@@ -113,6 +114,7 @@ details.table td, details.table th { text-align: left; padding: 2px 4px; border-
 .legend { display: flex; gap: 10px 12px; flex-wrap: wrap; font: 11px var(--mono); color: var(--muted); margin-top: 10px; }
 .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: #1a1816; }
 .legend .ok::before { background: var(--ok); } .legend .fail::before { background: var(--red); } .legend .skip::before { background: var(--skip); }
+.legend .running::before { background: var(--blue); }
 .legend .miss::before { border: 2px solid var(--red); width: 6px; height: 6px; background: none; }
 .legend .unknown::before { background: repeating-linear-gradient(135deg, #1a1816 0 3px, #2a2520 3px 6px); }
 

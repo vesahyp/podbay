@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -65,6 +66,44 @@ def test_nightly_cells(tmp_path: Path):
     disk = next(j for j in nightly["jobs"] if j["label"] == "diskclean")
     assert disk["at"] == "Sun 11:15"
     assert disk["cells"][-1]["state"] == "unknown"  # Sunday 11:15 has passed, and there is no history
+
+
+def _mark(cron_dir: Path, label: str, started: str, pid: int) -> None:
+    (cron_dir / f"{label}.1-{pid}.running").write_text(json.dumps({"label": label, "started": started, "pid": pid}))
+
+
+def test_nightly_running_and_died(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(snapshot, "_cronrun_alive", lambda pid, label: pid == 1)
+    _mark(tmp_path, "scraper", "2026-11-08 02:00:00 +0200", 1)  # still going
+    _mark(tmp_path, "stats", "2026-11-08 07:30:00 +0200", 2)  # gone
+    nightly, lines = snapshot.nightly_part(CRONTAB, tmp_path, NOW)
+    cells = {j["label"]: j["cells"][-1] for j in nightly["jobs"]}
+    assert cells["scraper"]["state"] == "running"
+    assert lines["nightly:scraper:2026-11-08"]["quote"].endswith("running now")
+    assert cells["stats"]["state"] == "fail" and cells["stats"]["rc"] is None
+    assert lines["nightly:stats:2026-11-08"]["quote"].endswith("failed, no end record")
+
+
+def test_nightly_marker_of_a_recorded_run_is_ignored(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(snapshot, "_cronrun_alive", lambda pid, label: False)
+    (tmp_path / "scraper.jsonl").write_text(json.dumps(_run(NOW)) + "\n")
+    _mark(tmp_path, "scraper", _run(NOW)["started"], 2)
+    _mark(tmp_path, "scraper", "2026-11-08 01:00:00 +0200", 3)  # died, then a later run passed
+    nightly, _ = snapshot.nightly_part(CRONTAB, tmp_path, NOW)
+    scraper = next(j for j in nightly["jobs"] if j["label"] == "scraper")
+    assert scraper["cells"][-1]["state"] == "ok"
+
+
+def test_cronrun_alive_needs_the_process_and_the_label(monkeypatch):
+    def ps(command):
+        return lambda args, **kw: subprocess.CompletedProcess(args, 0, stdout=command)
+
+    for command, alive in (("/bin/bash /x/scripts/cronrun scraper /x/run.sh\n", True),
+                           ("/bin/bash /x/scripts/cronrun scraper-traffic /x/run.sh\n", False),
+                           ("vim scraper\n", False),  # the pid is another program's now
+                           ("", False)):
+        monkeypatch.setattr(snapshot.subprocess, "run", ps(command))
+        assert snapshot._cronrun_alive(1, "scraper") is alive, command
 
 
 def test_nightly_pending_and_none():

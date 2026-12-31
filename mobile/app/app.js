@@ -846,17 +846,18 @@
     }).finally(function () { push.busy = false; render(); });
   }
 
-  var CELL_WORD = { ok: "passed", fail: "failed", skip: "skipped", miss: "did not run", pending: "later today", none: "not scheduled", unknown: "no record" };
+  var CELL_WORD = { ok: "passed", fail: "failed", skip: "skipped", running: "running now", miss: "did not run", pending: "later today", none: "not scheduled", unknown: "no record" };
   function nightly(s, sel) {
     var n = s.nightly || { days: [], jobs: [] };
-    var last = n.days[n.days.length - 1], ran = 0, failed = [], missed = 0;
+    var last = n.days[n.days.length - 1], ran = 0, failed = [], running = 0, missed = 0;
     n.jobs.forEach(function (j) {
       var c = j.cells[j.cells.length - 1] || {};
       if (c.state === "ok" || c.state === "skip") ran++;
       if (c.state === "fail") failed.push(j.label);
+      if (c.state === "running") running++;
       if (c.state === "miss") missed++;
     });
-    var summary = n.jobs.length ? "Today: " + ran + " passed" + (failed.length ? ", " + failed.join(", ") + " failed" : "") + (missed ? ", " + missed + " did not run" : "") + ". Tap a night for its log." : "No cronrun jobs in the crontab.";
+    var summary = n.jobs.length ? "Today: " + ran + " passed" + (failed.length ? ", " + failed.join(", ") + " failed" : "") + (running ? ", " + running + " running now" : "") + (missed ? ", " + missed + " did not run" : "") + ". Tap a night for its log." : "No cronrun jobs in the crontab.";
     var g = '<div class="ng"><span></span>' + n.days.map(function (d) { return '<span class="h">' + esc(dayName(d)) + "</span>"; }).join("");
     n.jobs.forEach(function (j) {
       g += '<span class="j">' + esc(j.label) + "<small>" + esc(j.at) + "</small></span>";
@@ -868,7 +869,7 @@
     g += "</div>";
     return "<h1>Nightly runs</h1><p class=\"sub\">" + esc(summary) + "</p>" +
       '<article class="card chartcard"><h3>Every job, the last 7 nights</h3><p class="q">One cell per scheduled run, today on the right</p>' + g +
-      '<div class="legend"><span class="ok">passed</span><span class="fail">failed</span><span class="skip">skipped</span><span class="miss">did not run</span><span class="unknown">no record</span><span>not scheduled</span></div></article>' +
+      '<div class="legend"><span class="ok">passed</span><span class="fail">failed</span><span class="skip">skipped</span><span class="running">running now</span><span class="miss">did not run</span><span class="unknown">no record</span><span>not scheduled</span></div></article>' +
       releasesCard(s) + runsBlock(s);
   }
 
@@ -1013,9 +1014,9 @@
     var job = ((app.state && app.state.nightly.jobs) || []).filter(function (j) { return j.label === label; })[0];
     var c = job && job.cells.filter(function (x) { return x.day === day; })[0];
     if (!c) return "";
-    var chip = c.state === "fail" ? '<span class="chip red">failed · exit ' + esc(c.rc) + "</span>" : c.state === "ok" ? '<span class="chip green">passed</span>' : '<span class="chip">' + esc(CELL_WORD[c.state]) + "</span>";
-    var kv = c.started ? '<div class="kv"><span>started</span><b>' + esc(String(c.started).slice(11, 19)) + "</b><span>took</span><b>" + (c.elapsed != null ? Math.floor(c.elapsed / 60) + " min " + (c.elapsed % 60) + " s" : "?") + "</b>" + (c.status ? "<span>status</span><b>" + esc(c.status) + "</b>" : "") + "</div>" : "";
-    var log = c.log && c.log.length ? '<pre class="log">' + esc(c.log.join("\n")) + "</pre>" : c.started ? '<p class="none">The run wrote no log lines.</p>' : "";
+    var chip = c.state === "fail" ? '<span class="chip red">failed · ' + (c.rc == null ? "no end record" : "exit " + esc(c.rc)) + "</span>" : c.state === "ok" ? '<span class="chip green">passed</span>' : '<span class="chip">' + esc(CELL_WORD[c.state]) + "</span>";
+    var kv = c.started ? '<div class="kv"><span>started</span><b>' + esc(String(c.started).slice(11, 19)) + "</b>" + (c.elapsed != null ? "<span>took</span><b>" + Math.floor(c.elapsed / 60) + " min " + (c.elapsed % 60) + " s</b>" : "") + (c.status ? "<span>status</span><b>" + esc(c.status) + "</b>" : "") + "</div>" : "";
+    var log = c.log && c.log.length ? '<pre class="log">' + esc(c.log.join("\n")) + "</pre>" : c.started && c.elapsed != null ? '<p class="none">The run wrote no log lines.</p>' : "";
     var line = "nightly:" + label + ":" + day;
     var ask = lineInfo(line) ? '<div class="row">' + replyBtn(line, "Ask Head Jeeves about this run") + "</div>" : "";
     return '<button class="scrim" type="button" data-close="1" aria-label="Close"></button><section class="sheet" role="dialog" aria-label="Run log"><div class="grab"></div>' +

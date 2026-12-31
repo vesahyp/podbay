@@ -279,6 +279,34 @@ def _read_runs(cron_dir: Path, label: str) -> list[dict]:
     return runs
 
 
+def _cronrun_alive(pid, label: str) -> bool:
+    """Is `pid` still the cronrun of `label`? A pid is used again after a
+    while, so the command line has to match too."""
+    try:
+        found = subprocess.run(["/bin/ps", "-ww", "-p", str(int(pid)), "-o", "command="],
+                               capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return True  # no answer is no proof that it died
+    return re.search(rf"cronrun[^/\s]*\s+{re.escape(label)}(\s|$)", found) is not None
+
+
+def _unfinished_runs(cron_dir: Path, label: str, runs: list[dict]) -> list[dict]:
+    """The runs cronrun started and has no end record for, from its start
+    markers <label>.<epoch>-<pid>.running: `running` while the process
+    lives, `died` once it is gone."""
+    ended = {r.get("started") for r in runs}
+    out = []
+    for path in cron_dir.glob(f"{label}.*.running"):
+        try:
+            mark = json.loads(path.read_text())
+            started, pid = mark["started"], int(mark["pid"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if started not in ended:
+            out.append({"started": started, "running" if _cronrun_alive(pid, label) else "died": True})
+    return sorted(out, key=lambda r: str(r["started"]))
+
+
 def _run_day(run: dict) -> date | None:
     try:
         return datetime.strptime(str(run.get("started"))[:19], "%Y-%m-%d %H:%M:%S").date()
@@ -294,7 +322,8 @@ def run_state(run: dict) -> str:
 
 def nightly_part(crontab_text: str, cron_dir: Path | None, now: datetime) -> tuple[dict, dict]:
     """One row per cronrun job, one cell per night for the last NIGHTS days
-    (today last): ok, fail, skip, miss (scheduled and its time passed with
+    (today last): ok, fail (also a run that died with no end record; its
+    rc is None), skip, running, miss (scheduled and its time passed with
     no run), pending (later today), none (not scheduled that day) or
     unknown (before the job's first run on record)."""
     days = [(now - timedelta(days=NIGHTS - 1 - i)).date() for i in range(NIGHTS)]
@@ -307,6 +336,10 @@ def nightly_part(crontab_text: str, cron_dir: Path | None, now: datetime) -> tup
             d = _run_day(run)
             if d is not None:
                 by_day[d] = run  # the last run of a day wins
+        for run in _unfinished_runs(cron_dir, job["label"], runs) if cron_dir else []:
+            d = _run_day(run)
+            if d is not None and str(run["started"])[:19] >= str(by_day.get(d, {}).get("started", ""))[:19]:
+                by_day[d] = run
         # Before the first run on record nothing is known: the history may
         # simply not reach back that far.
         known_from = min(by_day) if by_day else None
@@ -316,6 +349,11 @@ def nightly_part(crontab_text: str, cron_dir: Path | None, now: datetime) -> tup
             due = datetime.combine(d, datetime.min.time()).replace(hour=job["hour"], minute=job["minute"])
             if run is None and scheduled_on(job, d) and (known_from is None or d < known_from) and due <= now:
                 cell = {"state": "unknown"}
+            elif run is not None and run.get("running"):
+                cell = {"state": "running", "started": run.get("started"), "status": "", "log": []}
+            elif run is not None and run.get("died"):
+                cell = {"state": "fail", "rc": None, "started": run.get("started"),
+                        "status": "started, left no end record", "log": []}
             elif run is not None:
                 tail = run.get("log_tail") or ([run["tail"]] if run.get("tail") else [])
                 cell = {"state": run_state(run), "rc": int(run.get("rc") or 0), "started": run.get("started"),
@@ -329,8 +367,10 @@ def nightly_part(crontab_text: str, cron_dir: Path | None, now: datetime) -> tup
                 cell = {"state": "miss"}
             cell["day"] = d.isoformat()
             cells.append(cell)
-            if cell["state"] in ("ok", "fail", "skip", "miss"):
-                word = {"ok": "passed", "fail": f"failed, exit {cell.get('rc')}", "skip": "skipped", "miss": "did not run"}[cell["state"]]
+            if cell["state"] in ("ok", "fail", "skip", "miss", "running"):
+                failed = "failed, no end record" if cell.get("rc") is None else f"failed, exit {cell.get('rc')}"
+                word = {"ok": "passed", "fail": failed, "skip": "skipped", "miss": "did not run",
+                        "running": "running now"}[cell["state"]]
                 lines[f"nightly:{job['label']}:{d.isoformat()}"] = {
                     "target": "nightly", "quote": f"{job['label']} on {d:%a %-d %b}: {word}"}
         names = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

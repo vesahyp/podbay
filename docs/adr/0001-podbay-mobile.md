@@ -46,7 +46,7 @@ Four tabs, one screen each. The mock shows all four.
    expiry, and every account's quota windows as bars with the reset time.
 3. **Nightly.** Every cron job as one row of 7 day cells, one cell per
    night: green ran and passed, red failed, outlined red did not run,
-   grey not scheduled that day. A tap on a cell opens that run's exit
+   blue running now (cronrun's start marker), grey not scheduled that day. A tap on a cell opens that run's exit
    code, duration and log tail. Below it, the clavesa pipeline run times
    as a stacked bar chart per night (the data behind `runs.html`).
 4. **Thread.** Every message sent from the app and every reply from Head

@@ -25,7 +25,7 @@ STATE = {
                  {"account": "other", "logged_out": True, "windows": []}],
     "nightly": {"days": ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08"],
                 "jobs": [{"label": "keitos", "at": "07:00", "cells": [{"state": s} for s in
-                                                                    ("ok", "ok", "fail", "miss", "skip", "unknown", "ok")]}]},
+                                                                    ("ok", "ok", "fail", "miss", "skip", "unknown", "running")]}]},
     "runs": {"generated_at": "2026-11-08T10:45:00+02:00", "count": 3,
              "phases": ["startup", "metastore", "spark", "reads", "transform", "writes", "stats", "nodes", "bookkeeping"],
              "nights": [{"d": "2026-11-07", "n": 0, "f": 0, "p": 0, "v": []},
@@ -37,6 +37,7 @@ STATE = {
 
 def test_render_has_every_section_of_the_app():
     text = boardview.render(STATE, [], now=NOW).plain
+    assert "◐ running now" in text and boardview.CELL["running"][1] != boardview.RED
     for heading in ("DECISIONS FOR YOU", "READY FOR YOU TO TEST", "IN PROGRESS", "THREAD WITH HEAD JEEVES",
                     "MACHINE", "NIGHTLY JOBS", "PIPELINE TIME"):
         assert heading in text
@@ -44,7 +45,7 @@ def test_render_has_every_section_of_the_app():
     assert "[Start line]  [Checkpoint]" in text and "1. Open it" in text and "working now" in text
     assert "battery 64%" in text and "disk 10 GB free" in text and "Docker down" in text
     assert "login ends in 3 d" in text and "logged out, run /login" in text and "56%" in text
-    assert "■  ■  ■  □  ■  ░  ■  07:00" in text
+    assert "■  ■  ■  □  ■  ░  ◐  07:00" in text
     assert "last night 10 min, 2 runs, 1 failed" in text and "keitos-traffic · traffic" in text
     assert "median 3.0" in text and "failed" in text
 

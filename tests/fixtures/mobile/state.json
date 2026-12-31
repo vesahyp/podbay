@@ -113,8 +113,21 @@
   }
  ],
  "nightly": {
-  "days": [],
-  "jobs": []
+  "days": ["2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"],
+  "jobs": [
+   {"label": "shop-stats", "at": "06:30", "cells": [
+    {"day": "2026-11-15", "state": "ok"}, {"day": "2026-11-16", "state": "ok"}, {"day": "2026-11-17", "state": "ok"}, {"day": "2026-11-18", "state": "skip"}, {"day": "2026-11-19", "state": "ok"}, {"day": "2026-11-20", "state": "ok"},
+    {"day": "2026-11-21", "state": "running", "started": "2026-11-21 06:30:00 +0200", "status": "", "log": []}]},
+   {"label": "ledger-nightly", "at": "07:00", "cells": [
+    {"day": "2026-11-15", "state": "ok"}, {"day": "2026-11-16", "state": "ok"}, {"day": "2026-11-17", "state": "fail", "rc": 1}, {"day": "2026-11-18", "state": "ok"}, {"day": "2026-11-19", "state": "ok"}, {"day": "2026-11-20", "state": "ok"},
+    {"day": "2026-11-21", "state": "ok", "rc": 0, "started": "2026-11-21 07:00:00 +0200", "elapsed": 312, "status": "OK", "log": ["done"]}]},
+   {"label": "report-build", "at": "08:00", "cells": [
+    {"day": "2026-11-15", "state": "none"}, {"day": "2026-11-16", "state": "ok"}, {"day": "2026-11-17", "state": "ok"}, {"day": "2026-11-18", "state": "ok"}, {"day": "2026-11-19", "state": "ok"}, {"day": "2026-11-20", "state": "ok"},
+    {"day": "2026-11-21", "state": "fail", "rc": 2, "started": "2026-11-21 08:00:00 +0200", "elapsed": 41, "status": "FAILED", "log": ["exit 2"]}]},
+   {"label": "backup-copy", "at": "09:00", "cells": [
+    {"day": "2026-11-15", "state": "unknown"}, {"day": "2026-11-16", "state": "ok"}, {"day": "2026-11-17", "state": "ok"}, {"day": "2026-11-18", "state": "ok"}, {"day": "2026-11-19", "state": "ok"}, {"day": "2026-11-20", "state": "ok"},
+    {"day": "2026-11-21", "state": "miss"}]}
+  ]
  },
  "runs": {},
  "lines": {
