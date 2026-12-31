@@ -29,6 +29,7 @@ import json
 import mimetypes
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from playwright.async_api import async_playwright
@@ -61,6 +62,11 @@ def shifted() -> tuple[dict, dict]:
     now = int(time.time()) - 20
     for p in (state.get("pushes") or {}).get("items") or []:
         p["at"] += now - state["generated_at"]
+    # The accounts' login ends and window resets keep their distance to now.
+    for a in state.get("accounts") or []:
+        for d, k in [(a, "login_ends_at")] + [(w, "resets_at") for w in a["windows"]]:
+            if d.get(k):
+                d[k] = (datetime.fromisoformat(d[k]) + timedelta(seconds=now - state["generated_at"])).isoformat()
     state["generated_at"] = now
     return state, msgs
 
@@ -196,6 +202,25 @@ async def costs_checks(page, check) -> None:
     await page.click("[data-cacct='home']")
     check("costs: a stale account says so", "home is stale" in (await page.inner_text("#main")))
     await page.click("[data-cacct='shop']")
+
+
+async def accounts_checks(page, check) -> None:
+    """The Claude accounts card over three made-up accounts: a login near
+    its end, a fresh one and a logged-out one. Every bar fills toward the
+    point where it runs out, and each row's text stays on one line."""
+    await page.goto(f"{ORIGIN}/#machine", wait_until="networkidle")
+    await page.wait_for_selector(".accts .acctrow")
+    rows = await page.locator(".accts .acctrow").evaluate_all("""els => els.map(e => { const b = e.querySelector('.bar b'), r = e.querySelector('.r');
+        return [e.querySelector('.k').textContent, parseFloat(b.style.width), b.className, r.textContent,
+                r.getClientRects()[0].height < 20 && r.scrollWidth <= r.clientWidth + 1]; })""")
+    logins = [r[1:4] for r in rows if r[0] == "Login"]
+    check("accounts: a login near its end is nearly full and amber, a fresh one nearly empty, a logged-out one full and red",
+          logins == [[93, "warn", "ends in 2 d"], [1, "", "ends in 30 d"], [100, "hot", "logged out"]], logins)
+    windows = [r[1:4] for r in rows if r[0] != "Login"]
+    check("accounts: a window row says what its number is", windows == [
+        [42, "", "42% used, resets in 2 h"], [100, "hot", "100% used, resets in 23 h"],
+        [15, "", "15% used, resets in 3 d"], [0, "", "0% used"]], windows)
+    check("accounts: every row's text is on one line", all(r[4] for r in rows), rows)
 
 
 async def releases_checks(page, check) -> None:
@@ -762,6 +787,10 @@ async def main() -> int:
                 colour = await rows.first.locator(".k").evaluate("e => getComputedStyle(e).color")
                 check("machine: in the waiting orange", colour == WAITING_RGB, colour)
                 check("machine: asking sessions first", "waiting" in (await page.locator(".srow").first.get_attribute("class") or ""))
+        if not args.no_check:
+            await accounts_checks(page, check)
+        card = page.locator("h2:text-is('Claude accounts') + article")
+        await card.screenshot(path=str(OUT / f"mobile-fixture-{args.prefix}-accounts.png"))
         if not args.no_check:
             await push_taps(page, state, check)
         if not args.no_check and state.get("spend"):

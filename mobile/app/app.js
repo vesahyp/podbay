@@ -382,6 +382,11 @@
       '<div class="row gap"><button class="btn primary wide" type="button" data-new-session="1">Start a session</button></div>';
   }
 
+  // The name and the number on one line, the bar under them at full width.
+  function acctRow(name, level, width, text) {
+    return '<div class="qrow acctrow"><span class="k">' + esc(name) + '</span><span class="r">' + esc(text) + '</span><div class="bar"><b class="' + level + '" data-w="' + width + '"></b></div></div>';
+  }
+
   function machine(s) {
     var m = s.machine || {}, h = m.history || [];
     var t1 = s.generated_at, t0 = h.length ? h[0].at : t1 - 3600;
@@ -392,16 +397,18 @@
       var chip = a.running ? '<span class="chip green">running</span>' : a.last_exit ? '<span class="chip red">exit ' + esc(a.last_exit) + "</span>" : a.loaded ? '<span class="chip">idle</span>' : '<span class="chip red">not loaded</span>';
       return '<div class="mini qline"><span class="k">' + esc(a.label) + "</span>" + chip + "</div>";
     }).join("");
+    // Every bar in this card fills toward the point where it runs out: a
+    // window by the part used, the login by the part of its 30 days gone.
     var accounts = (s.accounts || []).map(function (a) {
       var rows = "";
-      if (a.logged_out) rows += '<div class="qrow"><span class="k">Login</span><div class="bar"><b class="hot" data-w="100"></b></div><span class="r">logged out</span></div>';
+      if (a.logged_out) rows += acctRow("Login", "hot", 100, "logged out");
       else if (a.login_ends_at) {
         var days = (Date.parse(a.login_ends_at) - Date.now()) / 86400000;
-        rows += '<div class="qrow"><span class="k">Login</span><div class="bar"><b class="' + (days < 1 ? "hot" : days < 3 ? "warn" : "") + '" data-w="' + Math.round(Math.max(0, Math.min(30, days)) / 30 * 100) + '"></b></div><span class="r">ends in ' + esc(until(a.login_ends_at)) + "</span></div>";
+        rows += acctRow("Login", days < 1 ? "hot" : days < 3 ? "warn" : "", Math.round((30 - Math.max(0, Math.min(30, days))) / 30 * 100), "ends in " + until(a.login_ends_at));
       }
       (a.windows || []).forEach(function (wnd) {
-        var p = wnd.pct || 0;
-        rows += '<div class="qrow"><span class="k">' + esc(wnd.name) + '</span><div class="bar"><b class="' + (p >= 85 ? "hot" : p >= 60 ? "warn" : "") + '" data-w="' + p + '"></b></div><span class="r">' + Math.round(p) + "% · " + esc(until(wnd.resets_at) || "?") + "</span></div>";
+        var p = wnd.pct || 0, r = until(wnd.resets_at);
+        rows += acctRow(wnd.name, p >= 85 ? "hot" : p >= 60 ? "warn" : "", p, Math.round(p) + "% used" + (r === "now" ? ", resets now" : r ? ", resets in " + r : ""));
       });
       var chip = a.logged_out ? '<span class="chip red">logged out</span>' : a.suggested ? '<span class="chip green">use this one</span>' : "";
       return '<div class="acct"><span>' + esc(a.account) + "</span>" + chip + "</div>" + rows;
@@ -432,7 +439,7 @@
       '<article class="card chartcard"><h3>Disk free</h3><p class="q">GB free on the data volume. Under the red line the nightly jobs start to fail.</p>' +
       lineChart({ points: diskPts, t0: t0, t1: t1, max: maxDisk, limit: m.disk_low_gb, limitLabel: (m.disk_low_gb || 15) + " GB", color: "#6aa8f0", unit: "GB", label: "Disk free, 24 hours" }) + "</article>" +
       (agents ? '<h2>Background jobs</h2><article class="card">' + agents + "</article>" : "") +
-      '<h2>Claude accounts</h2><article class="card">' + (accounts || '<p class="none">No accounts.</p>') + "</article>" +
+      '<h2>Claude accounts</h2><article class="card accts">'+ (accounts || '<p class="none">No accounts.</p>') + "</article>" +
       '<div class="row gap">' + replyBtn("machine", "Ask Head Jeeves about the Mac") + "</div>" + pushCard() +
       costsCard(s) +
       '<h2>This app</h2><div class="row"><button class="btn wide" type="button" data-stats="1">How the app is used, and its errors</button></div>';

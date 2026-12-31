@@ -44,7 +44,7 @@ def test_render_has_every_section_of_the_app():
     assert "Toren · made 2 min ago" in text
     assert "[Start line]  [Checkpoint]" in text and "1. Open it" in text and "working now" in text
     assert "battery 64%" in text and "disk 10 GB free" in text and "Docker down" in text
-    assert "login ends in 3 d" in text and "logged out, run /login" in text and "56%" in text
+    assert "ends in 3 d" in text and "logged out, run /login" in text and "56% used, resets in" in text
     assert "■  ■  ■  □  ■  ░  ◐  07:00" in text
     assert "last night 10 min, 2 runs, 1 failed" in text and "keitos-traffic · traffic" in text
     assert "median 3.0" in text and "failed" in text
@@ -69,6 +69,25 @@ def test_the_thread_is_the_chat_in_time_order():
     order = [text.index(x) for x in ("What runs tonight?", "Disk cleaned.", "on #6 sora: Start line", "The usual sweep from 01:00.")]
     assert order == sorted(order)
     assert "Told sora: start line." not in text
+
+
+@pytest.mark.parametrize("days, full, color", [
+    (29.5, 0, boardview.GREEN), (2, 19, boardview.AMBER), (0.5, 20, boardview.RED),
+])
+def test_the_login_bar_fills_as_the_login_runs_out(days, full, color):
+    state = {**STATE, "accounts": [{"account": "claude", "logged_out": False,
+                                    "login_ends_at": NOW + days * 86400, "windows": []}]}
+    text = boardview.render(state, [], now=NOW)
+    row = next(line for line in text.plain.splitlines() if line.startswith("    Login"))
+    assert row.count("█") == full and row.count("░") == 20 - full
+    start = text.plain.index(row) + row.index("█" if full else "░")
+    if full:
+        assert any(s.start <= start < s.end and str(s.style) == color for s in text.spans)
+
+
+def test_a_logged_out_login_bar_is_full():
+    text = boardview.render(STATE, [], now=NOW).plain
+    assert "█" * 20 + " logged out, run /login" in text
 
 
 def test_spark_scales_and_leaves_zero_empty():

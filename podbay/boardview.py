@@ -183,25 +183,36 @@ def _machine(t: Text, m: dict, accounts: list[dict], now: float) -> None:
         t.append("  load, 24 h  ", style=DIM)
         t.append(spark(loads[-72:], max(max(loads), m.get("overload_at") or 0)), style=BLUE)
         t.append(f"  overload at {m.get('overload_at'):g}\n", style=DIM)
+    # The phone's card: every bar fills toward the point where it runs out,
+    # a window by the part used, the login by the part of its 30 days gone,
+    # with the phone's colour limits.
     for a in accounts:
         t.append(f"  {a.get('account'):<12}", style=f"bold {FG}")
+        if a.get("suggested") and not a.get("logged_out"):
+            t.append("· next session here", style=GREEN)
+        t.append("\n")
         if a.get("logged_out"):
-            t.append("logged out, run /login\n", style=RED)
+            _account_row(t, "Login", 100, RED, "logged out, run /login", RED)
             continue
         ends = _epoch(a.get("login_ends_at"))
         if ends:
-            t.append(f"login ends in {_span(ends - now)}", style=RED if ends - now < 86400 else DIM)
-        if a.get("suggested"):
-            t.append("  · next session here", style=GREEN)
-        t.append("\n")
+            days = (ends - now) / 86400
+            color = RED if days < 1 else AMBER if days < 3 else GREEN
+            _account_row(t, "Login", (30 - days) / 30 * 100, color, f"ends in {_span(ends - now)}",
+                         DIM if color == GREEN else color)
         for w in a.get("windows") or []:
-            full, empty = _bar(w.get("pct"))
             pct = float(w.get("pct") or 0)
-            t.append(f"    {w.get('name')[:16]:<16} ", style=DIM)
-            t.append(full, style=RED if pct >= 90 else AMBER if pct >= 70 else GREEN)
-            t.append(empty, style="#2a2520")
             resets = _epoch(w.get("resets_at"))
-            t.append(f" {pct:3.0f}%" + (f"  resets in {_span(resets - now)}" if resets else "") + "\n", style=DIM)
+            text = f"{pct:.0f}% used" + (f", resets in {_span(resets - now)}" if resets else "")
+            _account_row(t, w.get("name"), pct, RED if pct >= 85 else AMBER if pct >= 60 else GREEN, text)
+
+
+def _account_row(t: Text, name: str, pct: float, color: str, text: str, text_style: str = DIM) -> None:
+    full, empty = _bar(pct)
+    t.append(f"    {name[:16]:<16} ", style=DIM)
+    t.append(full, style=color)
+    t.append(empty, style="#2a2520")
+    t.append(f" {text}\n", style=text_style)
 
 
 def _nightly(t: Text, n: dict) -> None:

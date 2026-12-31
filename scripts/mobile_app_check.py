@@ -146,6 +146,7 @@ async def main() -> int:
         check("machine: three 24 hour charts", charts == 3, charts)
         check("machine: the account bars have widths", await page.locator(".bar b[style*=width]").count() > 0)
         await shot(page, "mobile-app-2-machine.png", full=True)
+        await page.locator("h2:text-is('Claude accounts') + article").screenshot(path=str(OUT / "mobile-app-2a-accounts.png"))
         # The AWS costs card opens the Costs screen over the real monthly
         # report: one tile per account, the bars, a tapped day's services.
         if await page.locator("button[data-costs]").count():

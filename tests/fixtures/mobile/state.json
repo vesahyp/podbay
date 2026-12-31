@@ -101,15 +101,41 @@
   {
    "account": "claude",
    "logged_out": false,
-   "login_ends_at": null,
+   "login_ends_at": "2026-11-11T11:55:00+00:00",
    "windows": [
     {
      "name": "5 hours",
      "pct": 42.0,
-     "resets_at": null
+     "resets_at": "2026-11-09T12:56:00+00:00"
+    },
+    {
+     "name": "Week",
+     "pct": 100.0,
+     "resets_at": "2026-11-10T09:55:00+00:00"
+    },
+    {
+     "name": "Week, Fable",
+     "pct": 15.0,
+     "resets_at": "2026-11-12T11:55:00+00:00"
     }
    ],
    "suggested": true
+  },
+  {
+   "account": "claude-two",
+   "logged_out": false,
+   "login_ends_at": "2026-12-09T04:55:00+00:00",
+   "windows": [
+    {"name": "5 hours", "pct": 0.0, "resets_at": null}
+   ],
+   "suggested": false
+  },
+  {
+   "account": "claude-three",
+   "logged_out": true,
+   "login_ends_at": null,
+   "windows": [],
+   "suggested": false
   }
  ],
  "nightly": {
