@@ -76,6 +76,10 @@ never here, and no rule here carries the story of how it was learned.
   when the user says so.
 - A cause found for a problem the user raised is an order to fix it: order
   the fix in the same turn as the explanation.
+- When a job fails but your own test of the same call works, do not call
+  the fault temporary. Repeat the call with the job's own runtime and
+  client, then change one thing at a time. Rerun the live job only after
+  that test passes.
 
 ## Reading the user
 

@@ -154,6 +154,11 @@ The target and quote come from the Mac's snapshot. The targets:
 - `head-jeeves`, no quote: typed in the Thread tab. Treat it as a line
   typed into your own session.
 
+When a later finding makes a reply wrong, run `podbay reply` again with the
+same id: it replaces the old text. Text in your own session does not correct
+it. A question that comes out of the finding goes on the board when it is
+one of the three waits; otherwise you decide it.
+
 ## Faults
 
 A fault is anything wrong in podbay that you see: a wrong status, an event
