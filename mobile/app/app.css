@@ -290,6 +290,7 @@ body.chatting { padding-bottom: calc(150px + var(--safe-bottom)); }
    impressions purple, position orange, errors red, as on every chart. */
 .sseg { display: flex; margin: 0 0 8px; }
 .sseg .btn { flex: 1; min-width: 0; padding: 9px 4px; border-radius: 0; margin-left: -1px; font-size: 13px; }
+.sseg .btn[data-speriod] { min-height: 44px; white-space: nowrap; }
 .sseg .btn:first-child { border-radius: 10px 0 0 10px; margin-left: 0; }
 .sseg .btn:last-child { border-radius: 0 10px 10px 0; }
 .fchips { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 8px; scrollbar-width: none; align-items: center; }

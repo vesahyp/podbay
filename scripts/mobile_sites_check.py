@@ -52,10 +52,12 @@ def expected(raw: dict) -> dict:
     prop = next(r["p"] for r in raw["gp"] if r["h"] == host)
     lag = min(r["d"] for r in raw["gs"] + raw["gp"] if r["i"] > 0)
     n3 = months_back(date.fromisoformat(raw["end"]), 3)
+    n6 = months_back(date.fromisoformat(raw["end"]), 6)
     whole = {r["h"] for r in raw["gp"] if r["p"] == prop} == {host}
     rows = raw["gs"] if whole else [r for r in raw["gp"] if r["h"] == host]
     g = sum(r["c"] for r in rows if (r.get("p") == prop if whole else True) and lag <= r["d"] < lag + n3)
-    return {"visitors": visitors, "errors": errors, "host": host, "clicks3m": g}
+    g6 = sum(r["c"] for r in rows if (r.get("p") == prop if whole else True) and lag <= r["d"] < lag + n6)
+    return {"visitors": visitors, "errors": errors, "host": host, "clicks3m": g, "clicks6m": g6}
 
 
 async def main() -> int:
@@ -107,6 +109,11 @@ async def main() -> int:
         shown = await page.locator("[data-sgon=c] .big").inner_text()
         check(f"Google clicks of {host}, 3 months, equal the file", host == want["host"] and shown == str(want["clicks3m"]), (host, shown, want))
         await page.screenshot(path=str(OUT / "mobile-sites-2-search.png"))
+        await page.locator("[data-speriod]", has_text="6 months").click()
+        await page.wait_for_timeout(300)
+        shown = await page.locator("[data-sgon=c] .big").inner_text()
+        check(f"Google clicks of {host}, 6 months, equal the file", shown == str(want["clicks6m"]), (shown, want))
+        await page.screenshot(path=str(OUT / "mobile-sites-3-search-6m.png"))
         check("no page errors", not errors, errors)
         await browser.close()
     print(f"→ {OUT}/mobile-sites-*.png")

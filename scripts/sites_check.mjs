@@ -62,6 +62,49 @@ safe(() => {
   check(!/class="d (up|down)">/.test(g) && !/>was /.test(g), "1: Search Console measured for 100 days shows no 3 month change");
 }, "1");
 
+// 6 months: drawn from the first day with data, named in words, and never
+// compared: the 6 months before are not in the file, however long a site has
+// been measured.
+safe(() => {
+  check(D.n6 === 182, "6 months back from 31 Mar is 182 days");
+  const ui = P.initialUi();
+  ui.N = D.n6;
+  const all = P.render(D, ui);
+  check(/data-speriod="182"[^>]*>6 months</.test(all), "6m: the button");
+  check(!all.includes("days before.") && !all.includes("stroke-dasharray=\"4 3\"") && !/class="d (up|down)">/.test(all) && !/>(new|was \d+)</.test(all), "6m: no change anywhere on the list");
+  check(!/Visit data starts on /.test(all) && /data-ssite="new.example">(?:(?!<\/button>)[\s\S])*· from Feb 20/.test(all), "6m: a young site's row names its first day");
+  ui.site = "new.example";
+  const page = P.render(D, ui);
+  check(page.includes("new.example&#39;s visit data starts on Feb 20."), "6m: a site page names its first day");
+  check(/data-scn="40"/.test(page), "6m: the chart draws only the days that exist");
+  ui.site = "atlas.example";
+  const full = P.render(D, ui);
+  check(/data-scn="182"/.test(full)&& !/class="d (up|down)">/.test(full), "6m: a site as old as the data shows no change");
+  ui.site = "shop.harbor.example";
+  check(/This host&#39;s data starts on /.test(P.render(D, ui)), "6m: Search Console's first day is named");
+  // Every site and host measured from 60 days back.
+  const back = (rows) => rows.map((r) => ({ ...r, d: 60 }));
+  const young = P.prepare({ ...raw, first: back(raw.first), gfirst: back(raw.gfirst), ghfirst: back(raw.ghfirst) });
+  ui.site = null;
+  for (const sec of ["sites", "insights", "search", "health"]) {
+    ui.sec = sec;
+    const html = P.render(young, ui);
+    check(/starts on /.test(html) && !/class="d (up|down)">/.test(html) && !/NaN|Infinity/.test(html), "6m: " + sec);
+    if (sec === "insights") check(!/Visitors (up|down)|Google clicks (up|down)|Shown (more|less)/.test(html), "6m: no rise or fall card");
+  }
+  ui.sec = "sites";
+  ui.homeMetric = "c";
+  check(/Search Console data starts on /.test(P.render(young, ui)), "6m: the clicks chart names its first day");
+}, "6m");
+
+// No dashed line of zeros when no site's days before were measured.
+safe(() => {
+  const ui = P.initialUi();
+  ui.N = D.n3;
+  const young = P.prepare({ ...raw, first: raw.first.map((r) => ({ n: r.n, d: 30 })) });
+  check(!P.render(young, ui).includes("stroke-dasharray=\"4 3\""), "no dashed line without a measured period before");
+}, "dashed");
+
 // Finding 3: a site that does not record the device stays, marked.
 safe(() => {
   const ui = P.initialUi();

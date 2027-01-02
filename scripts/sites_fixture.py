@@ -112,7 +112,7 @@ def main() -> None:
     first = [{"n": h, "d": FIRST.get(h, 300)} for h, _, _, _ in SITES]
     gfirst = [{"p": p, "d": 300} for p in sorted({p for _, _, _, p in SITES if p})]
     ghfirst = [{"h": h, "d": G_FIRST.get(h, 300)} for h, _, _, p in SITES if p]
-    OUT.write_text(json.dumps({"end": str(END), "days": 180, "generated_at": f"{END + timedelta(days=1)}T07:12:00+00:00", "s": s, "e": e, "o": o, "last": last,
+    OUT.write_text(json.dumps({"end": str(END), "days": 200, "generated_at": f"{END + timedelta(days=1)}T07:12:00+00:00", "s": s, "e": e, "o": o, "last": last,
                                "first": first, "gfirst": gfirst, "ghfirst": ghfirst,
                                "gs": gs, "gp": gp, "gc": gc, "gd": gd, "gq": gq}, separators=(",", ":")))
     print(f"{OUT}: {len(s)} visits, {len(gq)} query rows, {OUT.stat().st_size // 1024} KB")

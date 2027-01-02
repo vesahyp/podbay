@@ -525,10 +525,26 @@ async def sites_checks(p, app_dir: Path, state: dict, msgs: dict, prefix: str, c
     await snap("filtered")
     await tap(".fchip button")
     check("sites: the chip's × removes the filter", await page.locator(".fchip").count() == 0)
-    for k, name in ((0, "7 days"), (2, "3 months"), (1, "28 days")):
+    boxes = [await page.locator("[data-speriod]").nth(k).bounding_box() for k in range(4)]
+    check("sites: four periods on one row, each easy to tap",
+          len({round(b["y"]) for b in boxes}) == 1 and all(b["height"] >= 44 and b["width"] >= 80 for b in boxes), boxes)
+    for k, name in ((0, "7 days"), (2, "3 months"), (3, "6 months"), (1, "28 days")):
         await page.locator("[data-speriod]").nth(k).click()
         await page.wait_for_timeout(150)
         check(f"sites: {name} draws", await page.locator("[data-speriod].on").inner_text() == name)
+        if name == "6 months":
+            # Half a year: a press still reads the day under the finger.
+            await chart.scroll_into_view_if_needed()
+            box = await chart.bounding_box()
+            geo = await chart.evaluate("e => ({x: +e.dataset.scx, w: +e.dataset.scw, n: +e.dataset.scn, v: +e.dataset.scv})")
+            await page.mouse.move(at(100), box["y"] + box["height"] / 2)
+            await page.mouse.down()
+            await page.wait_for_timeout(120)
+            long = await marker()
+            await page.mouse.up()
+            check("sites: a tap on the 6 month chart reads the day under it", geo["n"] > 91 and abs(long - want(100)) < 1.8, (geo["n"], long, want(100)))
+            check("sites: 6 months shows no change", await page.locator("main .d.up, main .d.down").count() == 0)
+            await snap("all-6m")
     first_site = await page.locator(".slist .siterow").first.get_attribute("data-ssite")
     await tap(".slist .siterow")
     await page.wait_for_selector("main [data-sback]")
@@ -581,19 +597,19 @@ async def sites_checks(p, app_dir: Path, state: dict, msgs: dict, prefix: str, c
         check("sites: a site in Health opens it", await page.locator("[data-sback]").count() == 1)
     check("sites: a site opened from the list stays named", bool(first_site))
     # Every section in every period, and a site page with its Google card.
-    for k, name in ((0, "7d"), (1, "28d"), (2, "3m")):
+    for k, name in ((0, "7d"), (1, "28d"), (2, "3m"), (3, "6m")):
         await page.locator("[data-speriod]").nth(k).click()
         for sec in ("sites", "insights", "search", "health"):
             await tap(f"[data-ssec={sec}]")
             body = await text()
             check(f"sites: {sec} over {name} draws", "NaN" not in body and "Infinity" not in body, sec)
-            if name == "3m":
-                await snap(f"{sec}-3m")
+            if name in ("3m", "6m"):
+                await snap(f"{sec}-{name}")
         await tap("[data-ssec=sites]")
         if await page.locator(".slist .siterow").count():
             await tap(".slist .siterow")
-            if name == "3m":
-                await snap("site-3m")
+            if name in ("3m", "6m"):
+                await snap(f"site-{name}")
             await tap("[data-sback]")
     check("sites: one fetch for all of it", len(asked) == 1, asked)
     check("sites: no page errors", not errors, errors)

@@ -5,7 +5,7 @@
 // The hash below is written by scripts/stamp_sw.py (make mobile-deploy runs
 // it): a deploy that changes any shell file changes these bytes, so the
 // browser installs this worker and drops the old cache.
-var CACHE = "podbay-shell-5e45b16f387f";
+var CACHE = "podbay-shell-673fd48a884b";
 var SHELL = ["/", "/index.html", "/app.css", "/thread.js", "/sites.js", "/auth.js", "/app.js", "/config.js", "/track-config.js", "/tracker.js", "/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", function (event) {

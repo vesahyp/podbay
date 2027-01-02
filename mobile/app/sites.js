@@ -47,11 +47,13 @@
   function prepare(raw) {
     ND = raw.days || 180; END = ND - 1;
     var D = { end: raw.end, generated_at: raw.generated_at, hosts: [], hostIdx: {}, S: [], err: {}, out: {}, last: {} };
-    // 3 months is three calendar months back from the last day, as in
+    // 3 and 6 months are calendar months back from the last day, as in
     // Search Console (26 Sep to 25 Dec is 91 days).
-    var e = new Date(raw.end + "T12:00:00"), m3 = new Date(e);
-    m3.setMonth(m3.getMonth() - 3);
-    D.n3 = Math.round((e - m3) / 86400000);
+    var e = new Date(raw.end + "T12:00:00");
+    // From the 31st, a shorter month counts back to its last day.
+    function months(n) { var m = new Date(e); m.setMonth(m.getMonth() - n); if (m.getDate() !== e.getDate()) m.setDate(0); return Math.round((e - m) / 86400000); }
+    D.n3 = months(3);
+    D.n6 = months(6);
     var start = new Date(raw.end + "T12:00:00");
     start.setDate(start.getDate() - END);
     D.start = start;
@@ -179,13 +181,23 @@
     ix.forEach(function (j) { var s = D.S[j]; L.push.apply(L, s.lc); I.push.apply(I, s.ip); C.push.apply(C, s.cl); });
     return { lcp: p75(L), inp: p75(I), cls: p75(C), n: L.length };
   }
-  // 1: whether the period before was measured for a site (its first day is
-  // on or before that period's first day), and for a Search Console host.
-  function measured(D, hn, N) { var f = D.first[hn]; return f == null || f <= range(N, true)[0]; }
+  // 1: whether the period before was measured for a site (the file holds all
+  // of its days, and the site's first day is on or before its first day),
+  // and for a Search Console host.
+  function measured(D, hn, N) { var f = D.first[hn], from = range(N, true)[0]; return from >= 0 && (f == null || f <= from); }
+  function gFirst(D, hn) { return D.whole[hn] ? D.gFirstProp[D.hostProp[hn]] : D.gFirstHost[hn]; }
   function gMeasured(D, hn, N) {
-    var f = D.whole[hn] ? D.gFirstProp[D.hostProp[hn]] : D.gFirstHost[hn];
-    return f == null || f <= range(N, true, D.gEnd)[0];
+    var f = gFirst(D, hn), from = range(N, true, D.gEnd)[0];
+    return from >= 0 && (f == null || f <= from);
   }
+  // Over 6 months a site's data can start inside the period. lateStart gives
+  // that first day (a day index), or null when the period is full; the chart
+  // then draws from it (since) and the page names it. The shorter periods
+  // are drawn whole.
+  function lateStart(D, N, first, end) { return N === D.n6 && first != null && first > range(N, false, end)[0] ? first : null; }
+  function since(D, N, vals, from, end) { return from == null ? vals : vals.slice(Math.min(from - range(N, false, end)[0], N - 1)); }
+  function earliest(days) { var a = days.filter(function (d) { return d != null; }); return a.length ? Math.min.apply(null, a) : null; }
+  function note(text) { return '<p class="q sq">' + esc(text) + "</p>"; }
   var NOCHG = { t: "", cls: "" };
   function chg(c, p, bad) {
     if (!p) return { t: c ? "new" : "", cls: "" };
@@ -287,7 +299,8 @@
         d += (pen ? "L" : "M") + x(k).toFixed(1) + " " + yOf(s, v).toFixed(1) + " ";
         pen = true;
       });
-      out += '<path d="' + d.trim() + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.dash ? 1.4 : 2) + '"' + (s.dash ? ' stroke-dasharray="4 3" opacity=".6"' : "") + "/>";
+      // Half a year of days is thinner, so that single days stay apart.
+      out += '<path d="' + d.trim() + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.dash || n > 120 ? 1.4 : 2) + '"' +(s.dash ? ' stroke-dasharray="4 3" opacity=".6"' : "") + "/>";
     });
     var r0 = range(n, false, end)[0], sel = ui.tip && ui.tip.id === id && ui.tip.k < n ? ui.tip.k : -1;
     if (sel >= 0) out += '<line x1="' + x(sel) + '" x2="' + x(sel) + '" y1="' + top + '" y2="' + (top + ih) + '" stroke="#9a917c" stroke-dasharray="2 2"/>';
@@ -368,8 +381,13 @@
         }
       });
       var name = { v: "visitors", c: "clicks", i: "impressions", err: "errors" }[hm];
-      chart = lines(D, "home", [{ vals: prev, color: COL[hm], dash: true, name: name }, { vals: cur, color: COL[hm], name: name }], ui, "Daily " + name + ", all sites", name, null, google ? D.gEnd : null) +
-        (google ? '<p class="q sq">' + esc(gscNote(D, N)) + "</p>" : "");
+      var end = google ? D.gEnd : null;
+      var from = lateStart(D, N, earliest(per.map(function (r) { return !google ? D.first[r.hn] : r.g ? gFirst(D, r.hn) : null; })), end);
+      // The dashed line needs at least one site whose days before were measured.
+      var before = per.some(function (r) { return google ? r.g && r.gok : r.ok; });
+      chart = lines(D, "home", (before ? [{ vals: prev, color: COL[hm], dash: true, name: name }] : []).concat([{ vals: since(D, N, cur, from, end), color: COL[hm], name: name }]), ui, "Daily " + name + ", all sites", name, null, end) +
+        (google ? '<p class="q sq">' + esc(gscNote(D, N)) + "</p>" : "") +
+        (from == null ? "" : note((google ? "Search Console data" : "Visit data") + " starts on " + dayLabel(D, from) + ", and later for some sites: each row says from which day."));
     }
     var rows = per.map(function (r) {
       var a, b, spark;
@@ -379,7 +397,13 @@
       if (r.nm.length) { a = null; spark = []; }
       var ch = a == null || !cmp ? NOCHG : chg(a, b, hm === "err"), mx = Math.max.apply(null, spark.concat([0]));
       var note = r.nm.length ? r.nm.join(" and ") + " not measured" : hm === "v" ? fmt(r.c.s) + " visits · " + fmt(r.c.pv) + " pageviews" : google ? (r.g ? fmt(r.g.c) + " clicks · " + fmt(r.g.im) + " impressions" : "no Search Console data") : r.c.err ? "real errors only" : "no errors";
-      var sp = mx > 0 ? '<svg class="spark" viewBox="0 0 70 24" aria-hidden="true"><path d="' + spark.map(function (v, k) { return (k ? "L" : "M") + (1 + k * 68 / Math.max(1, spark.length - 1)).toFixed(1) + " " + (22 - v / mx * 20).toFixed(1); }).join(" ") + '" fill="none" stroke="' + COL[hm] + '" stroke-width="1.6"/></svg>' : '<svg class="spark" viewBox="0 0 70 24" aria-hidden="true"></svg>';
+      var from = lateStart(D, N, google ? (r.g ? gFirst(D, r.hn) : null) : D.first[r.hn], google ? D.gEnd : null);
+      if (from != null && !r.nm.length) note += " · from " + dayLabel(D, from);
+      // A row's small chart has no dates, so a young site's line stays at the
+      // right end of the period instead of stretching over all of it.
+      spark = since(D, N, spark, from, google ? D.gEnd : null);
+      var lead = from == null ? 0 : N - spark.length;
+      var sp = mx > 0? '<svg class="spark" viewBox="0 0 70 24" aria-hidden="true"><path d="' + spark.map(function (v, k) { return (k ? "L" : "M") + (1 + (k + lead) * 68 / Math.max(1, spark.length + lead - 1)).toFixed(1) + " " + (22 - v / mx * 20).toFixed(1); }).join(" ") + '" fill="none" stroke="' + COL[hm] + '" stroke-width="1.6"/></svg>' : '<svg class="spark" viewBox="0 0 70 24" aria-hidden="true"></svg>';
       return { a: a == null ? -1 : a, nm: r.nm.length > 0, hn: r.hn, html: '<button class="siterow" type="button" data-ssite="' + esc(r.hn) + '"><span class="n"><b>' + esc(r.hn) + "</b><small>" + esc(note) + "</small></span>" + sp + '<span class="r"><b>' + fmt(a) + '</b><small class="d ' + ch.cls + '">' + esc(ch.t) + "</small></span></button>" };
     }).filter(function (r) { return !fs.length || r.a > 0 || r.nm; }).sort(function (x, y) { return (x.nm - y.nm) || y.a - x.a || x.hn.localeCompare(y.hn); });
     var all = pick(D, null, N, false, fs);
@@ -401,18 +425,22 @@
       return '<button class="stile line' + (on ? " on" : "") + (t[0] === "err" ? " m-err" : "") + '" type="button" data-sm="' + t[0] + '" aria-pressed="' + on + '"><span class="label">' + t[1] + '</span><span class="big">' + fmt(t[2]) + ' <small class="d ' + ch.cls + '">' + esc(ch.t) + "</small></span></button>";
     }).join("") + "</div>";
     var name = { v: "visitors", s: "visits", pv: "pageviews", err: "errors" }[m];
-    var chart = lines(D, "site", (ok ? [{ vals: daily(D, px, N, true, m), color: COL[m], dash: true, name: name }] : []).concat([{ vals: daily(D, cx, N, false, m), color: COL[m], name: name }]), ui, "Daily " + name, name) +
-      (ok ? "" : '<p class="q">' + esc(hn) + " was first measured on " + esc(dayLabel(D, D.first[hn])) + ", so this period has nothing to compare with.</p>");
+    var from = lateStart(D, N, D.first[hn], null);
+    var why6 = ok ? "" : N === D.n6 ? (from == null ? "" : hn + "'s visit data starts on " + dayLabel(D, from) + ". ") + "The 6 months before are not all in the data, so no change is shown."
+      : hn + " was first measured on " + dayLabel(D, D.first[hn]) + ", so this period has nothing to compare with.";
+    var chart = lines(D, "site", (ok ? [{ vals: daily(D, px, N, true, m), color: COL[m], dash: true, name: name }] : []).concat([{ vals: since(D, N, daily(D, cx, N, false, m), from, null), color: COL[m], name: name }]), ui, "Daily " + name, name) +
+      (why6 ? '<p class="q">' + esc(why6) + "</p>" : "");
     // Found on Google: Search Console for this host, its rows filter it.
     var google = "";
     if (D.hostProp[hn]) {
       var gf = ui.gFilters, g = gsc(D, hn, N, false, gf), gp = gsc(D, hn, N, true, gf);
       var gok = gMeasured(D, hn, N), cc = gok ? chg(g.c, gp.c) : NOCHG, ci = gok ? chg(g.im, gp.im) : NOCHG;
-      google = '<h2>Found on Google</h2>' + chips(gf, "g", GDIMS) + '<article class="card chartcard"><p class="q">' + esc(gscNote(D, N)) + '</p><div class="grid3">' +
+      var gfrom = lateStart(D, N, gFirst(D, hn), D.gEnd);
+      google = '<h2>Found on Google</h2>' + chips(gf, "g", GDIMS) + '<article class="card chartcard"><p class="q">' + esc(gscNote(D, N) + gscFrom(D, gfrom)) + '</p><div class="grid3">' +
         '<div><span class="label">Clicks</span><span class="big c">' + fmt(g.c) + '</span><span class="d ' + cc.cls + '">' + esc(cc.t) + "</span></div>" +
         '<div><span class="label">Impressions</span><span class="big i">' + fmt(g.im) + '</span><span class="d ' + ci.cls + '">' + esc(ci.t) + "</span></div>" +
         '<div><span class="label">Position</span><span class="big">' + (g.pos == null ? "–" : g.pos.toFixed(1)) + "</span></div></div>" +
-        lines(D, "sgoogle", [{ vals: g.days.map(function (d) { return d.im; }), color: COL.i, scale: "r", name: "impressions" }, { vals: g.days.map(function (d) { return d.c; }), color: COL.c, name: "clicks" }], ui, "Clicks and impressions per day", "", 130, D.gEnd) +
+        lines(D, "sgoogle", [{ vals: since(D, N, g.days.map(function (d) { return d.im; }), gfrom, D.gEnd), color: COL.i, scale: "r", name: "impressions" }, { vals: since(D, N, g.days.map(function (d) { return d.c; }), gfrom, D.gEnd), color: COL.c, name: "clicks" }], ui, "Clicks and impressions per day", "", 130, D.gEnd) +
         tabsRow([["q", "Searches"], ["k", "Pages"], ["co", "Countries"], ["dv", "Devices"]], ui.gTab, "sgtab") +
         gTable(gRows(D, hn, N, ui.gTab, gf, ui.gSort, ui.more.g), ui.gTab, "sgfilter", ui.gSort) +
         '<p class="q sq">' + (gf.length || ui.gTab === "q" || ((ui.gTab === "co" || ui.gTab === "dv") && !D.whole[hn]) ? "From Search Console's query rows, which leave rare searches out, so they can add up to less than the totals." : "Tap a row to filter this card by it, as in Search Console.") + "</p>" +
@@ -487,7 +515,12 @@
     });
     if (ext + test >= 10) cards.push({ sc: 25, k: "Error noise left out", cls: "amber", t: (ext + test) + " error reports were not from the sites: " + ext + " from browser extensions and " + test + " from our own test throws. They are left out; " + real + " real errors are counted.", w: periodLabel(D, N), a: "ssec", v: "health", b: "Open Health" });
     cards.sort(function (a, b) { return b.sc - a.sc; });
-    return (cards.length ? cards.map(function (c) {
+    var from = lateStart(D, N, earliest(D.siteHosts.map(function (hn) { return D.first[hn]; })), null);
+    var gfrom = lateStart(D, N, earliest(D.gHosts.map(function (hn) { return gFirst(D, hn); })), D.gEnd);
+    var head = N !== D.n6 ? "" : note((from == null ? "" : "Visit data starts on " + dayLabel(D, from) + ", and later for some sites. ") +
+      (gfrom == null ? "" : "Search Console data starts on " + dayLabel(D, gfrom) + ", and later for some sites. ") +
+      "The 6 months before are not all in the data, so no card shows a rise or a fall.");
+    return head + (cards.length ? cards.map(function (c) {
       return '<article class="card ins"><div class="mini"><span class="chip ' + c.cls + '">' + esc(c.k) + '</span></div><p class="line">' + esc(c.t) + '</p><p class="label">' + esc(c.w) + '</p><div class="row"><button class="btn" type="button" data-' + c.a + '="' + esc(c.v) + '">' + esc(c.b) + "</button></div></article>";
     }).join("") : '<p class="none">Nothing stands out in this period.</p>') +
       '<p class="q sq">Each card is a plain rule over every site: a big rise or fall in visitors, Google clicks or impressions, scripted browsers, the same error on several sites, slow pages, a site gone quiet.</p>';
@@ -508,11 +541,13 @@
     ["i", "c", "pos"].forEach(function (k) {
       if (on[k]) series.push({ vals: vals[k], color: COL[k], scale: k === left ? "l" : "r", invert: k === "pos", name: { c: "clicks", i: "impressions", pos: "position" }[k] });
     });
+    var from = lateStart(D, N, gFirst(D, host), D.gEnd);
+    series.forEach(function (s) { s.vals = since(D, N, s.vals, from, D.gEnd); });
     var chart = series.length ? lines(D, "gsc", series, ui, "Search Console per day", "", 150, D.gEnd) : '<p class="none">Tick a tile to draw it.</p>';
     var pills = '<div class="hchips">' + D.gHosts.map(function (x) {
       return '<button class="btn' + (x === host ? " on" : "") + '" type="button" data-sghost="' + esc(x) + '" aria-pressed="' + (x === host) + '">' + esc(x) + "</button>";
     }).join("") + "</div>";
-    return pills + chips(gf, "g", GDIMS) + '<p class="q sq">' + esc(gscNote(D, N)) + "</p>" + tiles + '<article class="card chartcard">' + chart + "</article>" +
+    return pills + chips(gf, "g", GDIMS) + note(gscNote(D, N) + gscFrom(D, from)) + tiles + '<article class="card chartcard">' + chart + "</article>" +
       '<article class="card">' + tabsRow([["q", "Queries"], ["k", "Pages"], ["co", "Countries"], ["dv", "Devices"]], ui.gTab, "sgtab") +
       gTable(gRows(D, host, N, ui.gTab, gf, ui.gSort, ui.more.g), ui.gTab, "sgfilter", ui.gSort) +
       '<p class="q sq">' + (g.filtered ? "Filtered numbers come from Search Console's query rows, which leave rare queries out, so they can be lower than the totals." :
@@ -522,14 +557,15 @@
 
   function health(D, ui) {
     var N = ui.N, r = range(N, false);
-    var M = D.siteHosts.map(function (hn) { var v = vitals(D, pick(D, D.hostIdx[hn], N, false, [])); v.hn = hn; return v; })
+    var from = lateStart(D, N, earliest(D.siteHosts.map(function (hn) { return D.first[hn]; })), null);
+    var M = D.siteHosts.map(function (hn) { var v = vitals(D, pick(D, D.hostIdx[hn], N, false, [])); v.hn = hn; v.from = lateStart(D, N, D.first[hn], null); return v; })
       .filter(function (x) { return x.n >= 5; }).sort(function (a, b) { return b.lcp - a.lcp; });
     var G = [["Poor", "over 4 s", "bad", function (v) { return v > 4000; }], ["Needs improvement", "2.5 to 4 s", "mid", function (v) { return v > 2500 && v <= 4000; }], ["Good", "under 2.5 s", "good", function (v) { return v <= 2500; }]];
     var groups = G.map(function (gr) {
       var rows = M.filter(function (x) { return gr[3](x.lcp); });
       return '<div class="hgroup"><div class="mini"><b class="' + gr[2] + '">' + gr[0] + '</b><span class="label">' + gr[1] + "</span></div>" +
         (rows.length ? rows.map(function (x) {
-          return '<button class="siterow" type="button" data-ssite="' + esc(x.hn) + '"><span class="n"><b>' + esc(x.hn) + "</b><small>" + x.n + ' measured</small></span><span class="r"><b>' + (x.lcp / 1000).toFixed(1) + " s</b></span></button>";
+          return '<button class="siterow" type="button" data-ssite="' + esc(x.hn) + '"><span class="n"><b>' + esc(x.hn) + "</b><small>" + x.n + " measured" + (x.from == null ? "" : " · from " + esc(dayLabel(D, x.from))) + '</small></span><span class="r"><b>' + (x.lcp / 1000).toFixed(1) + " s</b></span></button>";
         }).join("") : '<p class="none">No site here.</p>') + "</div>";
     }).join("");
     var em = {}, keys = [];
@@ -545,7 +581,7 @@
         return '<div class="erow' + (real ? "" : " noise") + '"><span>' + esc(k) + "<small>" + esc((real ? "" : why(e) + " ") + Object.keys(e.hs).join(", ") + " · last " + dayLabel(D, e.last)) + "</small></span><b>" + fmt(e.n) + "</b></div>";
       }).join("");
     }
-    return '<article class="card chartcard"><h3>Largest contentful paint</h3><p class="q">75th percentile of real visits. Good is under 2.5 s, poor is over 4 s. Tap a site to open it.</p>' + groups + "</article>" +
+    return '<article class="card chartcard"><h3>Largest contentful paint</h3><p class="q">75th percentile of real visits. Good is under 2.5 s, poor is over 4 s. Tap a site to open it.</p>' + (from == null ? "" : note("Visit data starts on " + dayLabel(D, from) + ", and later for some sites: each site says from which day.")) + groups + "</article>" +
       '<h2>Errors, all sites</h2><article class="card">' + (list(true) || '<p class="none">No errors in this period.</p>') + "</article>" +
       '<h2>Left out of the counts</h2><article class="card"><p class="q sq">Reports that are not errors of our sites: browser extensions and our own test throws.</p>' + (list(false) || '<p class="none">None in this period.</p>') + "</article>";
   }
@@ -553,6 +589,12 @@
   function gscNote(D, N) {
     var r = range(N, false, D.gEnd);
     return "Search Console: " + dayLabel(D, r[0]) + " to " + dayLabel(D, r[1]) + ", its last day so far.";
+  }
+  function gscFrom(D, from) { return from == null ? "" : " This host's data starts on " + dayLabel(D, from) + "."; }
+  // Whether any change is shown at all: the sub line names the days before
+  // only then.
+  function compares(D, N) {
+    return D.siteHosts.some(function (hn) { return measured(D, hn, N); }) || D.gHosts.some(function (hn) { return gMeasured(D, hn, N); });
   }
   function shortDay(iso) { var d = new Date(iso + "T12:00:00"); return MON[d.getMonth()] + " " + d.getDate(); }
   function periodLabel(D, N) { var r = range(N, false); return dayLabel(D, r[0]) + " to " + dayLabel(D, END); }
@@ -570,9 +612,9 @@
     else if (sec === "health") body = health(D, ui);
     else body = ui.site != null && D.hostIdx[ui.site] != null ? sitePage(D, ui) : sitesList(D, ui);
     var filt = sec === "sites" ? chips(ui.filters, "t", DIMS) : "";
-    return "<h1>Sites</h1><p class=\"sub\">" + esc(D.siteHosts.length + " sites · " + periodLabel(D, ui.N) + ", vs the " + ui.N + " days before. Counted nightly from each site's own tracking and Search Console.") + "</p>" +
+    return "<h1>Sites</h1><p class=\"sub\">" + esc(D.siteHosts.length + " sites · " + periodLabel(D, ui.N) + (compares(D, ui.N) ? ", vs the " + ui.N + " days before" : "") + ". Counted nightly from each site's own tracking and Search Console.") + "</p>" +
       seg([["sites", "Sites"], ["insights", "Insights"], ["search", "Search"], ["health", "Health"]], sec, "ssec") +
-      seg([[7, "7 days"], [28, "28 days"], [D.n3, "3 months"]], ui.N, "speriod") + filt + body;
+      seg([[7, "7 days"], [28, "28 days"], [D.n3, "3 months"], [D.n6, "6 months"]], ui.N, "speriod") + filt + body;
   }
 
   // A tap in the tab. Returns true when it was ours (app.js then redraws).
